@@ -2,9 +2,19 @@
 
 A worked example of **contract-driven development**: a small monitoring app where one OpenAPI contract and one set of SQL contracts drive a React front end and two interchangeable backends (Python and Go) on PostgreSQL with PostGIS. A user saves an area of interest, finds satellite imagery over it, compares two dates, and records a human review.
 
-> By default everything runs on deterministic **synthetic** data: no account, no credentials, and the UI labels the images "Demo data, not satellite imagery". An optional live mode uses the Planet Sandbox collection ([docs/live-demo.md](docs/live-demo.md)).
+## Live demo: real satellite imagery
 
-![Comparison page: two renders, an Esri satellite map with the site outlined, provenance and a recorded review](docs/screenshots/02-comparison-and-review.png)
+<img src="docs/media/planet-sandbox/live-comparison-2022-05-10-to-2022-09-27.png" alt="Comparison page from a live run: two 256 px Planet Sandbox renders from 2022-05-10 and 2022-09-27, an Esri satellite map with the site outlined, provenance and a recorded review" width="560">
+
+*Contains Planet Sandbox Data, (c) Planet Labs PBC, licensed [CC BY-NC 4.0](https://creativecommons.org/licenses/by-nc/4.0/). Modified: true-colour rendering, resampled to 256 px, shown in a screenshot. Basemap: Tiles © Esri. See the [notice](docs/media/planet-sandbox/NOTICE.md).*
+
+A real run of the app against the Planet Sandbox PlanetScope collection: a small area of northern Idaho, imaged on **2022-05-10** (partly cloudy) and **2022-09-27** (clear). The page shows both renders, the site on an Esri satellite map, provenance with the licence and source scene ids, and an append-only human review. Cloud cover reads "Unknown" because the Sandbox collection reports none, and much of the visible difference is seasonal. It uses your own Planet credentials, kept outside the repository; steps are in [docs/live-demo.md](docs/live-demo.md).
+
+## Without any account
+
+By default everything runs on deterministic **synthetic** data: no account, no credentials, and the UI labels the images "Demo data, not satellite imagery". Compose never runs live mode.
+
+![Comparison page on synthetic data: two generated images, provenance and a recorded review](docs/screenshots/02-comparison-and-review.png)
 
 ## What it demonstrates
 
