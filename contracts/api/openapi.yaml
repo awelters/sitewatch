@@ -1,0 +1,459 @@
+openapi: 3.1.0
+info:
+  title: SiteWatch API
+  version: 0.1.0
+  summary: Save an area of interest, find imagery, compare two acquisitions, record a human review.
+  description: |
+    The authoritative contract for both backends (Python and Go) and the web client. Generated code is
+    derived from this file; do not hand-edit generated output.
+
+    **Conventions**
+
+    - Identifiers are UUIDs. Timestamps are UTC RFC 3339 with a `Z` suffix.
+    - Geometry is WGS84 longitude/latitude GeoJSON (Polygon or MultiPolygon), 2D only.
+    - Optional properties are omitted when absent. Properties that can be `null` are always present.
+    - Collections are returned as `[]`, never `null`.
+    - Errors use `application/problem+json` (`Problem`) with a stable `code` and a `requestId`.
+    - There is no authentication. Reviews carry a local demo label, not a verified identity.
+    - A review is an analyst observation, not a validated automated detection claim.
+  license:
+    name: CC0-1.0
+    identifier: CC0-1.0
+servers:
+  - url: /api
+    description: Same-origin boundary; the dev proxy and nginx strip the `/api` prefix before forwarding.
+tags:
+  - name: sites
+    description: Areas of interest.
+  - name: scenes
+    description: Imagery discovery.
+  - name: comparisons
+    description: Two-acquisition comparisons and analyst reviews.
+  - name: jobs
+    description: Durable asynchronous comparison work.
+  - name: artifacts
+    description: Rendered images stored by the application.
+  - name: health
+    description: Liveness and readiness probes.
+
+paths:
+  /sites:
+    get:
+      operationId: listSites
+      tags: [sites]
+      summary: List sites
+      description: Bounded cursor pagination, newest first (`createdAt` descending, then `id` descending).
+      parameters:
+        - $ref: "#/components/parameters/Limit"
+        - $ref: "#/components/parameters/Cursor"
+      responses:
+        "200":
+          description: One page of sites.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SiteList"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "503":
+          $ref: "#/components/responses/Unavailable"
+    post:
+      operationId: createSite
+      tags: [sites]
+      summary: Create a site
+      description: Validates and stores a Polygon or MultiPolygon area of interest.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/SiteCreate"
+      responses:
+        "201":
+          description: The created site.
+          headers:
+            Location:
+              description: Relative URL of the new site.
+              schema:
+                type: string
+                maxLength: 200
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Site"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "503":
+          $ref: "#/components/responses/Unavailable"
+
+  /sites/{siteId}:
+    get:
+      operationId: getSite
+      tags: [sites]
+      summary: Get a site
+      description: Site details and up to 10 recent comparison summaries.
+      parameters:
+        - $ref: "#/components/parameters/SiteId"
+      responses:
+        "200":
+          description: The site.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SiteDetail"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "503":
+          $ref: "#/components/responses/Unavailable"
+
+  /sites/{siteId}/scene-searches:
+    post:
+      operationId: searchSiteScenes
+      tags: [scenes]
+      summary: Search imagery for a site
+      description: >-
+        Bounded catalog search over the site's geometry. Matching scenes are remembered by the server so
+        they can be referenced by `createComparison`. This is a read of the provider; it creates no
+        user-visible resource beyond the remembered scene references.
+      parameters:
+        - $ref: "#/components/parameters/SiteId"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/SceneSearchRequest"
+      responses:
+        "200":
+          description: A page of scenes; `items` is `[]` when nothing matches.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SceneSearchResult"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "429":
+          $ref: "#/components/responses/RateLimited"
+        "502":
+          $ref: "#/components/responses/UpstreamDenied"
+        "503":
+          $ref: "#/components/responses/Unavailable"
+        "504":
+          $ref: "#/components/responses/UpstreamTimeout"
+
+  /comparisons:
+    post:
+      operationId: createComparison
+      tags: [comparisons]
+      summary: Request a comparison
+      description: >-
+        Persists the comparison and its job in one transaction, then returns 202. No upstream call is made
+        before responding. Repeating the same `Idempotency-Key` with an identical request returns 202 for
+        the existing work (same `jobId` and `comparisonId`, current `state`); a different request returns
+        409 `idempotency_conflict`. A concurrent duplicate waits for the first request and then behaves as
+        a replay, so exactly one comparison and one job exist per key. Unknown site or scene ids are 404
+        `not_found`; scenes that are identical, out of order, or do not intersect the site are 400
+        `validation_failed`.
+      parameters:
+        - $ref: "#/components/parameters/IdempotencyKey"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ComparisonCreate"
+      responses:
+        "202":
+          description: Work accepted (or already accepted for this key).
+          headers:
+            Location:
+              description: Relative URL of the job.
+              schema:
+                type: string
+                maxLength: 200
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/JobAccepted"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "503":
+          $ref: "#/components/responses/Unavailable"
+
+  /jobs/{jobId}:
+    get:
+      operationId: getJob
+      tags: [jobs]
+      summary: Get a job
+      description: State, attempts, timestamps, a result link, or safe failure information.
+      parameters:
+        - $ref: "#/components/parameters/JobId"
+      responses:
+        "200":
+          description: The job.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Job"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "503":
+          $ref: "#/components/responses/Unavailable"
+
+  /comparisons/{comparisonId}:
+    get:
+      operationId: getComparison
+      tags: [comparisons]
+      summary: Get a comparison
+      description: Render references, provenance, selected scenes and the review history.
+      parameters:
+        - $ref: "#/components/parameters/ComparisonId"
+      responses:
+        "200":
+          description: The comparison.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Comparison"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "503":
+          $ref: "#/components/responses/Unavailable"
+
+  /comparisons/{comparisonId}/reviews:
+    get:
+      operationId: listComparisonReviews
+      tags: [comparisons]
+      summary: List reviews
+      description: >-
+        The comparison's review history, newest first, with cursor pagination. `Comparison.reviews` is
+        the first page of the same list.
+      parameters:
+        - $ref: "#/components/parameters/ComparisonId"
+        - $ref: "#/components/parameters/Limit"
+        - $ref: "#/components/parameters/Cursor"
+      responses:
+        "200":
+          description: One page of reviews; `items` is `[]` when there are none.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ReviewList"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "503":
+          $ref: "#/components/responses/Unavailable"
+    post:
+      operationId: createComparisonReview
+      tags: [comparisons]
+      summary: Append a review
+      description: Appends an analyst decision and optional note. Reviews are never edited or deleted.
+      parameters:
+        - $ref: "#/components/parameters/ComparisonId"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ReviewCreate"
+      responses:
+        "201":
+          description: The appended review.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Review"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "503":
+          $ref: "#/components/responses/Unavailable"
+
+  /artifacts/{artifactId}:
+    get:
+      operationId: getArtifact
+      tags: [artifacts]
+      summary: Get a rendered image
+      description: >-
+        Serves a bounded local artifact (at most 5 MiB) with its declared media type. The ID is an
+        application identifier; the server never proxies an upstream URL.
+      parameters:
+        - $ref: "#/components/parameters/ArtifactId"
+      responses:
+        "200":
+          description: The PNG image bytes.
+          headers:
+            Cache-Control:
+              description: Artifacts are immutable.
+              schema:
+                type: string
+                maxLength: 100
+            Content-Length:
+              description: Size in bytes.
+              schema:
+                type: integer
+                minimum: 1
+                maximum: 5242880
+          content:
+            image/png:
+              schema:
+                type: string
+                contentEncoding: base64
+                contentMediaType: image/png
+                format: binary
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "503":
+          $ref: "#/components/responses/Unavailable"
+
+  /health/live:
+    get:
+      operationId: getLiveness
+      tags: [health]
+      summary: Liveness probe
+      responses:
+        "200":
+          description: The process is running.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Liveness"
+
+  /health/ready:
+    get:
+      operationId: getReadiness
+      tags: [health]
+      summary: Readiness probe
+      description: Database and migration compatibility. Makes no vendor call.
+      responses:
+        "200":
+          description: Ready to serve.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Readiness"
+        "503":
+          description: Not ready; `status` is `not_ready`.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Readiness"
+
+components:
+  parameters:
+    SiteId:
+      $ref: components/common.yaml#/parameters/SiteId
+    JobId:
+      $ref: components/common.yaml#/parameters/JobId
+    ComparisonId:
+      $ref: components/common.yaml#/parameters/ComparisonId
+    ArtifactId:
+      $ref: components/common.yaml#/parameters/ArtifactId
+    Limit:
+      $ref: components/common.yaml#/parameters/Limit
+    Cursor:
+      $ref: components/common.yaml#/parameters/Cursor
+    IdempotencyKey:
+      $ref: components/common.yaml#/parameters/IdempotencyKey
+  headers:
+    RetryAfter:
+      $ref: components/common.yaml#/headers/RetryAfter
+  responses:
+    BadRequest:
+      $ref: components/common.yaml#/responses/BadRequest
+    NotFound:
+      $ref: components/common.yaml#/responses/NotFound
+    Conflict:
+      $ref: components/common.yaml#/responses/Conflict
+    RateLimited:
+      $ref: components/common.yaml#/responses/RateLimited
+    UpstreamDenied:
+      $ref: components/common.yaml#/responses/UpstreamDenied
+    Unavailable:
+      $ref: components/common.yaml#/responses/Unavailable
+    UpstreamTimeout:
+      $ref: components/common.yaml#/responses/UpstreamTimeout
+  schemas:
+    ProblemCode:
+      $ref: components/common.yaml#/schemas/ProblemCode
+    FieldError:
+      $ref: components/common.yaml#/schemas/FieldError
+    Problem:
+      $ref: components/common.yaml#/schemas/Problem
+    Polygon:
+      $ref: components/geometry.yaml#/Polygon
+    MultiPolygon:
+      $ref: components/geometry.yaml#/MultiPolygon
+    Geometry:
+      $ref: components/geometry.yaml#/Geometry
+    Site:
+      $ref: components/site.yaml#/Site
+    SiteCreate:
+      $ref: components/site.yaml#/SiteCreate
+    SiteList:
+      $ref: components/site.yaml#/SiteList
+    SiteDetail:
+      $ref: components/site.yaml#/SiteDetail
+    DataMode:
+      $ref: components/scene.yaml#/DataMode
+    Scene:
+      $ref: components/scene.yaml#/Scene
+    SceneSearchRequest:
+      $ref: components/scene.yaml#/SceneSearchRequest
+    SceneSearchResult:
+      $ref: components/scene.yaml#/SceneSearchResult
+    JobState:
+      $ref: components/comparison.yaml#/JobState
+    JobFailureCode:
+      $ref: components/comparison.yaml#/JobFailureCode
+    JobFailure:
+      $ref: components/comparison.yaml#/JobFailure
+    ComparisonCreate:
+      $ref: components/comparison.yaml#/ComparisonCreate
+    JobAccepted:
+      $ref: components/comparison.yaml#/JobAccepted
+    Job:
+      $ref: components/comparison.yaml#/Job
+    Bounds:
+      $ref: components/comparison.yaml#/Bounds
+    ArtifactRole:
+      $ref: components/comparison.yaml#/ArtifactRole
+    Artifact:
+      $ref: components/comparison.yaml#/Artifact
+    RenderParameters:
+      $ref: components/comparison.yaml#/RenderParameters
+    Provenance:
+      $ref: components/comparison.yaml#/Provenance
+    ReviewDecision:
+      $ref: components/comparison.yaml#/ReviewDecision
+    ReviewCreate:
+      $ref: components/comparison.yaml#/ReviewCreate
+    Review:
+      $ref: components/comparison.yaml#/Review
+    ReviewList:
+      $ref: components/comparison.yaml#/ReviewList
+    ComparisonSummary:
+      $ref: components/comparison.yaml#/ComparisonSummary
+    Comparison:
+      $ref: components/comparison.yaml#/Comparison
+    Liveness:
+      $ref: components/health.yaml#/Liveness
+    Readiness:
+      $ref: components/health.yaml#/Readiness

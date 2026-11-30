@@ -1,0 +1,28 @@
+* text=auto eol=lf
+*.md text eol=lf
+*.sql text eol=lf
+*.yaml text eol=lf
+*.yml text eol=lf
+*.json text eol=lf
+*.py text eol=lf
+*.go text eol=lf
+*.ts text eol=lf
+*.tsx text eol=lf
+*.sh text eol=lf
+*.ps1 text eol=crlf
+*.toml text eol=lf
+*.mjs text eol=lf
+*.txt text eol=lf
+*.lock text eol=lf
+package-lock.json text eol=lf
+go.sum text eol=lf
+Dockerfile* text eol=lf
+*.Dockerfile text eol=lf
+*.png binary
+
+# Derived output: collapsed in diffs and excluded from language stats. Never hand-edit.
+contracts/api/dist/** linguist-generated=true
+apps/web/src/generated/** linguist-generated=true
+services/api-go/internal/httpapi/apigen/** linguist-generated=true
+services/api-go/internal/db/dbgen/** linguist-generated=true
+services/api-python/src/sitewatch/generated/** linguist-generated=true

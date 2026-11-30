@@ -1,0 +1,31 @@
+# Same-origin /api boundary: the browser never calls a Planet URL.
+# SITEWATCH_API_UPSTREAM (host:port of the single active backend) is substituted at start-up.
+# The upstream is resolved per request (variable + resolver) so nginx starts before the API exists
+# and follows whichever single backend profile is running.
+# A caller-supplied X-Request-Id is forwarded unchanged so the browser, proxy and backend logs share
+# one id; the backend validates it. Without one, nginx's per-request id is used.
+map $http_x_request_id $sitewatch_request_id {
+    default $http_x_request_id;
+    ""      $request_id;
+}
+
+server {
+    listen 8080;
+    root /usr/share/nginx/html;
+    resolver 127.0.0.11 valid=5s; # Docker's embedded DNS (Compose network)
+
+    location /api/ {
+        # The backend enforces the contract's 1 MiB body limit with a problem+json error; nginx only
+        # bounds what it will buffer, so bodies up to 8 MiB reach the backend and get that error.
+        client_max_body_size 8m;
+        set $sitewatch_api http://${SITEWATCH_API_UPSTREAM};
+        rewrite ^/api/(.*)$ /$1 break;
+        proxy_pass $sitewatch_api;
+        proxy_set_header Host $host;
+        proxy_set_header X-Request-Id $sitewatch_request_id;
+    }
+
+    location / {
+        try_files $uri /index.html;
+    }
+}

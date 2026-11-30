@@ -1,0 +1,224 @@
+# Shared API building blocks: error model, parameters and reusable responses.
+# Referenced from ../openapi.yaml; do not use these files as standalone documents.
+
+schemas:
+  ProblemCode:
+    type: string
+    description: >-
+      Stable, machine-readable error code. Clients branch on this, never on `title` or `detail`.
+    enum:
+      - validation_failed
+      - not_found
+      - conflict
+      - idempotency_conflict
+      - upstream_denied
+      - upstream_rate_limited
+      - upstream_timeout
+      - upstream_unavailable
+      - unavailable
+      - internal_error
+
+  FieldError:
+    type: object
+    description: One invalid input location.
+    required: [pointer, message]
+    additionalProperties: false
+    properties:
+      pointer:
+        type: string
+        maxLength: 256
+        description: JSON Pointer (RFC 6901) into the request body, or the parameter name.
+        examples: ["/geometry/coordinates/0"]
+      message:
+        type: string
+        maxLength: 500
+        examples: ["ring is not closed"]
+
+  Problem:
+    type: object
+    description: >-
+      RFC 9457 Problem Details with an application error code and a request identifier.
+      Never contains credentials, upstream response bodies or stack traces.
+    required: [type, title, status, code, requestId]
+    additionalProperties: false
+    properties:
+      type:
+        type: string
+        maxLength: 200
+        description: Problem type URI reference; `about:blank` when no further semantics exist.
+        examples: ["about:blank"]
+      title:
+        type: string
+        maxLength: 200
+      status:
+        type: integer
+        minimum: 400
+        maximum: 599
+      detail:
+        type: string
+        maxLength: 1000
+        description: Human-readable explanation specific to this occurrence. Absent when there is none.
+      instance:
+        type: string
+        maxLength: 500
+        description: Request path that produced the problem. Absent when not applicable.
+      code:
+        $ref: "#/schemas/ProblemCode"
+      requestId:
+        type: string
+        minLength: 8
+        maxLength: 128
+        description: Correlates the response with server logs; echoes the `X-Request-Id` request header when valid.
+      errors:
+        type: array
+        maxItems: 50
+        description: Per-field detail for `validation_failed`. Absent for other codes.
+        items:
+          $ref: "#/schemas/FieldError"
+      retryAfterSeconds:
+        type: integer
+        minimum: 0
+        maximum: 86400
+        description: Present for `upstream_rate_limited` and `unavailable` when a retry hint is known.
+    examples:
+      - type: about:blank
+        title: Validation failed
+        status: 400
+        code: validation_failed
+        requestId: 4f9c2d7e8a1b4c3d
+        errors:
+          - pointer: /geometry/coordinates/0
+            message: ring is not closed
+
+parameters:
+  SiteId:
+    name: siteId
+    in: path
+    required: true
+    description: Site identifier.
+    schema:
+      type: string
+      format: uuid
+  JobId:
+    name: jobId
+    in: path
+    required: true
+    description: Job identifier.
+    schema:
+      type: string
+      format: uuid
+  ComparisonId:
+    name: comparisonId
+    in: path
+    required: true
+    description: Comparison identifier.
+    schema:
+      type: string
+      format: uuid
+  ArtifactId:
+    name: artifactId
+    in: path
+    required: true
+    description: Artifact identifier. Stable application ID; never an upstream URL.
+    schema:
+      type: string
+      format: uuid
+  Limit:
+    name: limit
+    in: query
+    required: false
+    description: Maximum number of items to return.
+    schema:
+      type: integer
+      minimum: 1
+      maximum: 100
+      default: 25
+  Cursor:
+    name: cursor
+    in: query
+    required: false
+    description: >-
+      Opaque continuation token from a previous response's `nextCursor`. The server binds it to the
+      normalized query and rejects it with `validation_failed` when it does not match.
+    schema:
+      type: string
+      minLength: 1
+      maxLength: 512
+  IdempotencyKey:
+    name: Idempotency-Key
+    in: header
+    required: true
+    description: >-
+      Client-chosen key for safe retries. The key is global to the deployment (there is no per-user
+      scope). Repeating the same key with an identical request returns the existing work (same
+      `jobId` and `comparisonId`); the same key with a different request returns `409
+      idempotency_conflict`. "Identical" means an equal canonical request: the JSON body parsed and
+      reduced to `siteId`, `beforeSceneId`, `afterSceneId` as lowercase hyphenated UUID strings, so
+      key order, whitespace and UUID letter case do not matter. A missing, malformed or duplicated
+      `Idempotency-Key` header is `400 validation_failed` (pointer `Idempotency-Key`).
+    schema:
+      type: string
+      minLength: 8
+      maxLength: 128
+      pattern: "^[A-Za-z0-9._~-]+$"
+
+headers:
+  RetryAfter:
+    description: Seconds to wait before retrying.
+    schema:
+      type: integer
+      minimum: 0
+      maximum: 86400
+
+responses:
+  BadRequest:
+    description: The request is malformed or violates a constraint (`validation_failed`).
+    content:
+      application/problem+json:
+        schema:
+          $ref: "#/schemas/Problem"
+  NotFound:
+    description: The addressed resource does not exist (`not_found`).
+    content:
+      application/problem+json:
+        schema:
+          $ref: "#/schemas/Problem"
+  Conflict:
+    description: >-
+      The request conflicts with current state (`conflict`) or reuses an `Idempotency-Key` with a
+      different body (`idempotency_conflict`).
+    content:
+      application/problem+json:
+        schema:
+          $ref: "#/schemas/Problem"
+  RateLimited:
+    description: The upstream imagery provider is rate limiting this application (`upstream_rate_limited`).
+    headers:
+      Retry-After:
+        $ref: "#/headers/RetryAfter"
+    content:
+      application/problem+json:
+        schema:
+          $ref: "#/schemas/Problem"
+  UpstreamDenied:
+    description: >-
+      The upstream imagery provider denied access or the account lacks the entitlement (`upstream_denied`).
+    content:
+      application/problem+json:
+        schema:
+          $ref: "#/schemas/Problem"
+  Unavailable:
+    description: A dependency is temporarily unavailable (`upstream_unavailable` or `unavailable`).
+    headers:
+      Retry-After:
+        $ref: "#/headers/RetryAfter"
+    content:
+      application/problem+json:
+        schema:
+          $ref: "#/schemas/Problem"
+  UpstreamTimeout:
+    description: The upstream imagery provider did not answer in time (`upstream_timeout`).
+    content:
+      application/problem+json:
+        schema:
+          $ref: "#/schemas/Problem"

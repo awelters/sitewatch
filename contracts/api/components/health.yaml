@@ -1,0 +1,39 @@
+Liveness:
+  type: object
+  description: Process liveness. Never depends on the database or Planet.
+  required: [status]
+  additionalProperties: false
+  properties:
+    status:
+      type: string
+      enum: [ok]
+  examples:
+    - status: ok
+
+Readiness:
+  type: object
+  description: >-
+    Database reachability and migration compatibility. Never makes a live vendor call. Also the
+    body of the 503 response, with `status` set to `not_ready`.
+  required: [status, database, schemaVersion, requiredSchemaVersion]
+  additionalProperties: false
+  properties:
+    status:
+      type: string
+      enum: [ready, not_ready]
+    database:
+      type: string
+      enum: [ok, unavailable]
+    schemaVersion:
+      type: [integer, "null"]
+      minimum: 0
+      description: Highest applied Goose migration version; `null` when the database is unreachable.
+    requiredSchemaVersion:
+      type: integer
+      minimum: 1
+      description: Minimum migration version this build needs.
+  examples:
+    - status: ready
+      database: ok
+      schemaVersion: 3
+      requiredSchemaVersion: 3

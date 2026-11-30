@@ -1,0 +1,67 @@
+{
+  "version": "0.2.0",
+  "configurations": [
+    {
+      "name": "Web: Chrome (Vite+ dev server on :5173)",
+      "type": "chrome",
+      "request": "launch",
+      "url": "http://127.0.0.1:5173",
+      "webRoot": "${workspaceFolder}/apps/web",
+      "preLaunchTask": "web: dev server"
+    },
+    {
+      "name": "Python API (fake mode, needs PostGIS on :5432)",
+      "type": "debugpy",
+      "request": "launch",
+      "module": "sitewatch",
+      "args": ["api"],
+      "cwd": "${workspaceFolder}/services/api-python",
+      "python": "${workspaceFolder}/services/api-python/.venv/bin/python",
+      "windows": { "python": "${workspaceFolder}/services/api-python/.venv/Scripts/python.exe" },
+      "env": {
+        "SITEWATCH_PLANET_MODE": "fake",
+        "SITEWATCH_DATABASE_URL": "postgresql://sitewatch:sitewatch-dev-only@127.0.0.1:5432/sitewatch"
+      },
+      "justMyCode": true
+    },
+    {
+      "name": "Python worker (fake mode, needs PostGIS on :5432)",
+      "type": "debugpy",
+      "request": "launch",
+      "module": "sitewatch",
+      "args": ["worker"],
+      "cwd": "${workspaceFolder}/services/api-python",
+      "python": "${workspaceFolder}/services/api-python/.venv/bin/python",
+      "windows": { "python": "${workspaceFolder}/services/api-python/.venv/Scripts/python.exe" },
+      "env": {
+        "SITEWATCH_PLANET_MODE": "fake",
+        "SITEWATCH_DATABASE_URL": "postgresql://sitewatch:sitewatch-dev-only@127.0.0.1:5432/sitewatch"
+      },
+      "justMyCode": true
+    },
+    {
+      "name": "Go API (fake mode, needs PostGIS on :5432)",
+      "type": "go",
+      "request": "launch",
+      "mode": "auto",
+      "program": "${workspaceFolder}/services/api-go/cmd/api",
+      "cwd": "${workspaceFolder}/services/api-go",
+      "env": {
+        "SITEWATCH_PLANET_MODE": "fake",
+        "SITEWATCH_DATABASE_URL": "postgres://sitewatch:sitewatch-dev-only@127.0.0.1:5432/sitewatch?sslmode=disable"
+      }
+    },
+    {
+      "name": "Go worker (fake mode, needs PostGIS on :5432)",
+      "type": "go",
+      "request": "launch",
+      "mode": "auto",
+      "program": "${workspaceFolder}/services/api-go/cmd/worker",
+      "cwd": "${workspaceFolder}/services/api-go",
+      "env": {
+        "SITEWATCH_PLANET_MODE": "fake",
+        "SITEWATCH_DATABASE_URL": "postgres://sitewatch:sitewatch-dev-only@127.0.0.1:5432/sitewatch?sslmode=disable"
+      }
+    }
+  ]
+}

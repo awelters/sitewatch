@@ -1,0 +1,41 @@
+# Starter policy for golangci-lint v2. Validate with the exact pinned version.
+# Place at services/api-go/.golangci.yml when that module is created.
+version: "2"
+
+run:
+  timeout: 5m
+  tests: true
+
+linters:
+  default: standard
+  enable:
+    - bodyclose
+    - errorlint
+    - gosec
+    - misspell
+    - nolintlint
+    - revive
+    - unconvert
+  settings:
+    misspell:
+      locale: US
+    nolintlint:
+      require-explanation: true
+      require-specific: true
+  exclusions:
+    generated: strict
+    rules:
+      # Tests build fixtures from variable paths and wire fake HTTP responses by hand.
+      - path: _test\.go
+        linters: [bodyclose, gosec]
+
+formatters:
+  enable:
+    - gofmt
+    - goimports
+  exclusions:
+    generated: strict
+
+issues:
+  max-issues-per-linter: 0
+  max-same-issues: 0

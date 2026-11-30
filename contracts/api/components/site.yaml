@@ -1,0 +1,142 @@
+# Site schemas. `description` shows the optional-versus-nullable distinction:
+#   SiteCreate.description is optional and NOT nullable (omit it to say "none").
+#   Site.description is always present and nullable (null means "none").
+
+Site:
+  type: object
+  description: A saved area of interest.
+  required: [id, name, description, geometry, areaSquareMeters, createdAt]
+  additionalProperties: false
+  properties:
+    id:
+      type: string
+      format: uuid
+    name:
+      type: string
+      minLength: 1
+      maxLength: 120
+    description:
+      type: [string, "null"]
+      maxLength: 1000
+      description: Free text; `null` when none was given.
+    geometry:
+      $ref: "geometry.yaml#/Geometry"
+    areaSquareMeters:
+      type: number
+      format: double
+      minimum: 0
+      description: Geodesic area on the WGS84 ellipsoid (PostGIS geography), in square metres.
+    createdAt:
+      type: string
+      format: date-time
+      description: UTC instant (RFC 3339, `Z` suffix).
+  examples:
+    - id: 7b1f0c52-3d1e-4a46-9f43-0a5f2b6c1e10
+      name: Synthetic Site A
+      description: null
+      geometry:
+        type: MultiPolygon
+        coordinates:
+          - - [[-93.305, 44.947], [-93.295, 44.947], [-93.295, 44.953], [-93.305, 44.953], [-93.305, 44.947]]
+      areaSquareMeters: 573400.5
+      createdAt: "2026-11-25T16:00:00Z"
+
+SiteCreate:
+  type: object
+  description: Request body for creating a site.
+  required: [name, geometry]
+  additionalProperties: false
+  properties:
+    name:
+      type: string
+      minLength: 1
+      maxLength: 120
+    description:
+      type: [string, "null"]
+      maxLength: 1000
+      description: >-
+        Optional. Omit the property or send `null` for "no description"; both are stored as `null`
+        and returned as `null` on `Site`. An empty string is a real (empty) description.
+    geometry:
+      $ref: "geometry.yaml#/Geometry"
+  examples:
+    - name: Synthetic Site A
+      geometry:
+        type: Polygon
+        coordinates:
+          - [[-93.305, 44.947], [-93.295, 44.947], [-93.295, 44.953], [-93.305, 44.953], [-93.305, 44.947]]
+
+SiteList:
+  type: object
+  description: One page of sites, newest first (`createdAt` descending, then `id` descending).
+  required: [items, nextCursor]
+  additionalProperties: false
+  properties:
+    items:
+      type: array
+      maxItems: 100
+      description: Empty array (never null) when there are no sites.
+      items:
+        $ref: "#/Site"
+    nextCursor:
+      type: [string, "null"]
+      maxLength: 512
+      description: Opaque token for the next page, or `null` when this is the last page.
+  examples:
+    - items: []
+      nextCursor: null
+
+SiteDetail:
+  type: object
+  description: >-
+    A site plus its most recent comparisons. Declared as a standalone object (not `allOf` over
+    `Site`) because `Site` forbids additional properties, which would make this schema unsatisfiable.
+  required: [id, name, description, geometry, areaSquareMeters, createdAt, recentComparisons]
+  additionalProperties: false
+  properties:
+    id:
+      type: string
+      format: uuid
+    name:
+      type: string
+      minLength: 1
+      maxLength: 120
+    description:
+      type: [string, "null"]
+      maxLength: 1000
+      description: Free text; `null` when none was given.
+    geometry:
+      $ref: "geometry.yaml#/Geometry"
+    areaSquareMeters:
+      type: number
+      format: double
+      minimum: 0
+      description: Geodesic area on the WGS84 ellipsoid (PostGIS geography), in square metres.
+    createdAt:
+      type: string
+      format: date-time
+      description: UTC instant (RFC 3339, `Z` suffix).
+    recentComparisons:
+      type: array
+      maxItems: 10
+      description: Up to 10 newest comparison summaries, newest first. Empty array when none.
+      items:
+        $ref: "comparison.yaml#/ComparisonSummary"
+  examples:
+    - id: 7b1f0c52-3d1e-4a46-9f43-0a5f2b6c1e10
+      name: Synthetic Site A
+      description: null
+      geometry:
+        type: MultiPolygon
+        coordinates:
+          - - [[-93.305, 44.947], [-93.295, 44.947], [-93.295, 44.953], [-93.305, 44.953], [-93.305, 44.947]]
+      areaSquareMeters: 573400.5
+      createdAt: "2026-11-25T16:00:00Z"
+      recentComparisons:
+        - id: 9c8f7e6d-5b4a-4c3d-8e2f-1a0b9c8d7e6f
+          siteId: 7b1f0c52-3d1e-4a46-9f43-0a5f2b6c1e10
+          jobId: 5d0d2d9e-1f0b-4f0e-8b1e-2a6f3c4d5e60
+          dataMode: synthetic_demo
+          beforeAcquiredAt: "2022-06-14T17:10:00Z"
+          afterAcquiredAt: "2022-09-26T17:12:00Z"
+          createdAt: "2026-11-25T16:10:00Z"

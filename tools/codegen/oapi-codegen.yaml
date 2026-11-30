@@ -1,0 +1,12 @@
+# oapi-codegen v2.9.0: models + Chi strict server from the bundled contract.
+# Run from the repository root via scripts/codegen (paths are relative to the root).
+package: apigen
+output: services/api-go/internal/httpapi/apigen/api.gen.go
+generate:
+  models: true
+  chi-server: true
+  strict-server: true
+  embedded-spec: false
+output-options:
+  # Keep every component schema, including ones only referenced indirectly.
+  skip-prune: true

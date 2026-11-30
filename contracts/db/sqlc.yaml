@@ -1,0 +1,63 @@
+# sqlc 1.31.1. Both consumers read the SAME migrations and the SAME named query files.
+# Run from contracts/db via scripts/codegen (paths are relative to this file).
+#
+#   schema order matters: the sqlc-only PostGIS stubs come first so `geometry` exists when the
+#   migrations declare columns of that type. The stubs are not a migration and are never applied.
+version: "2"
+
+plugins:
+  - name: python
+    wasm:
+      url: https://github.com/rayakame/sqlc-gen-better-python/releases/download/v0.9.0/sqlc-gen-better-python.wasm
+      sha256: d1787aa32e61f2e73c81a4f93b3e5a9beeec918952cff3183fb96313057f58a8
+
+sql:
+  - name: go
+    engine: postgresql
+    schema:
+      - sqlc/postgis_stubs.sql
+      - migrations
+    queries: queries
+    gen:
+      go:
+        package: dbgen
+        out: ../../services/api-go/internal/db/dbgen
+        sql_package: pgx/v5
+        emit_empty_slices: true
+        emit_pointers_for_null_types: true
+        overrides:
+          - db_type: uuid
+            go_type:
+              import: github.com/google/uuid
+              type: UUID
+          - db_type: uuid
+            nullable: true
+            go_type:
+              import: github.com/google/uuid
+              type: UUID
+              pointer: true
+          - db_type: timestamptz
+            go_type:
+              import: time
+              type: Time
+          - db_type: timestamptz
+            nullable: true
+            go_type:
+              import: time
+              type: Time
+              pointer: true
+
+  - name: python
+    engine: postgresql
+    schema:
+      - sqlc/postgis_stubs.sql
+      - migrations
+    queries: queries
+    codegen:
+      - plugin: python
+        out: ../../services/api-python/src/sitewatch/generated/db
+        options:
+          package: sitewatch.generated.db
+          emit_init_file: true
+          sql_driver: asyncpg
+          model_type: dataclass

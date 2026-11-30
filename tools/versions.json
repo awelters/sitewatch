@@ -1,0 +1,62 @@
+{
+  "schema": 1,
+  "recorded": "2026-11-25",
+  "note": "Single recorded toolchain ledger. 'status' states what was actually done on the recording host: executed = installed and run; installed = installed only; spike = exercised in a throwaway project outside the repository; pinned-unverified = chosen from registry metadata/docs but not installed or run.",
+  "host": { "os": "Windows 10.0.26300", "arch": "x64 (AMD64)" },
+  "runtimes": {
+    "node": { "version": "24.22.2", "status": "executed", "pinnedIn": [".node-version", "apps/web/package.json (engines >=24.11.0 <25)"], "docs": "https://nodejs.org/en/about/previous-releases" },
+    "npm": { "version": "11.19.1", "status": "executed", "pinnedIn": ["apps/web/package.json (devEngines)"], "docs": "https://docs.npmjs.com/" },
+    "python": { "version": "3.13.17", "series": "3.13", "status": "executed", "note": "system install via winget; 3.13.18 (uv-managed) was also tested earlier and is no longer installed", "pinnedIn": [".python-version", "services/api-python/pyproject.toml"], "docs": "https://docs.python.org/3.13/" },
+    "uv": { "version": "0.13.10", "status": "executed", "note": "system install via winget", "docs": "https://docs.astral.sh/uv/" },
+    "go": { "version": "1.27.4", "status": "executed", "pinnedIn": ["services/api-go/go.mod"], "docs": "https://go.dev/doc/devel/release" },
+    "container-engine": { "version": "Rancher Desktop 1.25.0 (Docker 29.9.3-rd, Compose v5.7.0, dockerd)", "status": "executed", "docs": "https://docs.rancherdesktop.io/" }
+  },
+  "tools": {
+    "vite-plus": { "version": "1.8.0", "status": "executed", "bundles": { "vite": "8.3.8", "vitest": "5.1.1", "oxlint": "1.94.0", "oxfmt": "0.79.0", "rolldown": "1.2.19" }, "docs": "https://www.viteplus.dev/guide/" },
+    "golangci-lint": { "version": "2.15.0", "status": "executed", "docs": "https://golangci-lint.run/docs/configuration/file/" },
+    "goose": { "version": "3.30.1", "status": "executed", "install": "go install github.com/pressly/goose/v3/cmd/goose@v3.30.1", "note": "run inside the migrate image against an empty migrations directory", "docs": "https://pressly.github.io/goose/" },
+    "sqlc": { "version": "1.31.1", "status": "installed", "install": "go install github.com/sqlc-dev/sqlc/cmd/sqlc@v1.31.1", "note": "first install is slow (~127k-file module extraction, minutes); see docs/development.md if it reports a missing doubleclick/token package", "docs": "https://docs.sqlc.dev/" },
+    "sqlc-gen-better-python": { "version": "0.9.0", "status": "executed", "wasm-sha256": "d1787aa32e61f2e73c81a4f93b3e5a9beeec918952cff3183fb96313057f58a8", "note": "WASM plugin pinned by URL+sha256 in contracts/db/sqlc.yaml; asyncpg driver; 14 PostGIS tests pass through the GENERATED Python queries", "docs": "https://github.com/rayakame/sqlc-gen-better-python" },
+    "oapi-codegen": { "version": "2.9.0", "status": "executed", "note": "models + strict Chi server generated from the project contract and compiled; shared conformance cases pass", "install": "go install github.com/oapi-codegen/oapi-codegen/v2/cmd/oapi-codegen@v2.9.0", "docs": "https://github.com/oapi-codegen/oapi-codegen" },
+    "govulncheck": { "version": "1.10.0", "status": "executed", "install": "go install golang.org/x/vuln/cmd/govulncheck@v1.10.0", "docs": "https://pkg.go.dev/golang.org/x/vuln/cmd/govulncheck" },
+    "redocly-cli": { "version": "2.83.0", "status": "executed", "note": "lint (zero problems) and bundle of the project contract via tools/codegen", "docs": "https://redocly.com/docs/cli/" },
+    "orval": { "version": "8.49.0", "status": "executed", "note": "react-query v5 + fetch + msw + faker (examples-seeded) + a separate zod target from the project contract; type-checked with TypeScript 7.0.2; custom mutator apps/web/src/lib/api/fetcher.ts rejects non-2xx; mock.generators array form is required in 8.49; set output.packageJson or it assumes TanStack Query v4", "docs": "https://orval.dev/" },
+    "playwright": { "version": "1.65.1", "status": "executed", "note": "@playwright/test with Chromium (downloaded by `playwright install chromium`) drives the Compose stack; 6 flows pass against Python and against Go on Windows; Linux/CI path not run", "docs": "https://playwright.dev/" },
+    "datamodel-code-generator": { "version": "0.101.0", "status": "executed", "note": "model-only Pydantic v2 generation adopted; experimental --generate-server fastapi was spiked and not adopted (routes stay thin handwritten FastAPI adapters)", "pinnedIn": ["services/api-python/pyproject.toml"], "docs": "https://datamodel-code-generator.koxudaxi.dev/" }
+  },
+  "npmPackagesBeyondTheWebApp": {
+    "note": "Exact versions are in apps/web/package.json and tests/e2e/package.json.",
+    "@tanstack/react-query-devtools": "5.108.4 (devDependency, development builds only)",
+    "tests/e2e (own lockfile)": "@playwright/test 1.65.1, @axe-core/playwright 4.14.1, typescript 7.0.2, @types/node 24.19.2 (all devDependencies, exact)"
+  },
+  "goModules": {
+    "note": "Pins for modules imported by handwritten and generated Go code.",
+    "github.com/jackc/pgx/v5": "v5.13.0",
+    "github.com/go-chi/chi/v5": "v5.5.0",
+    "github.com/oapi-codegen/runtime": "v1.9.1",
+    "github.com/pressly/goose/v3": "v3.30.1 (tests only: apply migrations as a library)",
+    "github.com/caarlos0/env/v11": "v11.4.2",
+    "github.com/joho/godotenv": "v1.5.1 (explicitly enabled local development only)",
+    "github.com/google/uuid": "v1.6.0",
+    "github.com/stretchr/testify": "v1.12.1 (tests only)"
+  },
+  "goModulesConsideredNotAdopted": {
+    "note": "Evaluated and not used: hand-written stubs and the Docker CLI were enough.",
+    "go.uber.org/mock": "v0.6.0",
+    "github.com/testcontainers/testcontainers-go": "v0.45.0"
+  },
+  "images": {
+    "postgis": {
+      "ref": "postgis/postgis:17-3.6@sha256:1ac10b2551ba84ae05db8e7da477afcd0a3fede99bcb7705da2ee157390cb095",
+      "platforms": ["linux/amd64"],
+      "status": "executed",
+      "note": "Pulled by digest and started under Rancher Desktop (dockerd): PostgreSQL 17.11, PostGIS 3.6.4, GeoJSON/SRID 4326 smoke query passes (scripts/verify-postgis). Official image is amd64 only; Apple Silicon needs linux/amd64 emulation (not tested here).",
+      "docs": "https://github.com/postgis/docker-postgis"
+    },
+    "node": { "ref": "node:24.22.2-alpine@sha256:a34ab6d7f6f4813f4d0c5469d74685604b962fbdbf5793a7bc7b4998ecb867c8", "platforms": ["linux/amd64", "linux/arm64"], "status": "executed", "note": "built (web image); arm64 listed in registry metadata, not run" },
+    "python": { "ref": "python:3.13-slim-bookworm@sha256:f0fa218d5b06f9b9235024fa061cde2cb141f726de52134471053d2d9b5324a3", "platforms": ["linux/amd64", "linux/arm64"], "status": "executed", "note": "built with --require-hashes install; amd64 only exercised" },
+    "golang": { "ref": "golang:1.27.4-alpine@sha256:70bd7ddea8b6cbe5d6943cde279d6b67feb10cc924fb9100d1d8757c1575b280", "platforms": ["linux/amd64", "linux/arm64"], "status": "executed", "note": "built api, worker and migrate images; amd64 only exercised" },
+    "alpine": { "ref": "alpine:3.23@sha256:469c9ea410b9215eaee7976ba6c0639039b444be8e5d638f7abbada189971eb2", "platforms": ["linux/amd64", "linux/arm64"], "status": "executed" },
+    "nginx": { "ref": "nginxinc/nginx-unprivileged:1.30-alpine@sha256:f5116ed4606f3eb015dd4a8e28cb9b351476dc0ad4bc6e9f93b19cec130cdf03", "platforms": ["linux/amd64", "linux/arm64"], "status": "executed", "note": "serves the built app and proxies /api (verified against a stand-in backend)" }
+  }
+}

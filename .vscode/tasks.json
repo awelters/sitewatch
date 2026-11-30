@@ -1,0 +1,54 @@
+{
+  "version": "2.0.0",
+  "tasks": [
+    {
+      "label": "web: dev server",
+      "type": "shell",
+      "command": "npm run dev",
+      "options": { "cwd": "${workspaceFolder}/apps/web" },
+      "isBackground": true,
+      "problemMatcher": {
+        "owner": "vite",
+        "pattern": { "regexp": "^$" },
+        "background": { "activeOnStart": true, "beginsPattern": ".", "endsPattern": "Local:" }
+      }
+    },
+    {
+      "label": "web: check",
+      "type": "shell",
+      "command": "npm run check",
+      "options": { "cwd": "${workspaceFolder}/apps/web" },
+      "group": "test"
+    },
+    {
+      "label": "web: test",
+      "type": "shell",
+      "command": "npm test",
+      "options": { "cwd": "${workspaceFolder}/apps/web" },
+      "group": "test"
+    },
+    {
+      "label": "python: test",
+      "type": "process",
+      "command": "${workspaceFolder}/services/api-python/.venv/bin/python",
+      "windows": { "command": "${workspaceFolder}/services/api-python/.venv/Scripts/python.exe" },
+      "args": ["-m", "pytest"],
+      "options": { "cwd": "${workspaceFolder}/services/api-python" },
+      "group": "test"
+    },
+    {
+      "label": "go: test",
+      "type": "shell",
+      "command": "go test ./...",
+      "options": { "cwd": "${workspaceFolder}/services/api-go" },
+      "group": "test"
+    },
+    {
+      "label": "go: lint",
+      "type": "shell",
+      "command": "golangci-lint run ./...",
+      "options": { "cwd": "${workspaceFolder}/services/api-go" },
+      "group": "test"
+    }
+  ]
+}

@@ -1,0 +1,441 @@
+{
+  "note": "Shared schema conformance cases. Each language's GENERATED types must handle them: TypeScript (Zod), Python (Pydantic v2) and Go (oapi-codegen structs). 'valid' is the schema's truth. For invalid cases, 'go' says whether Go's generated structs can detect it at decode time: Go structs carry types, not constraints, so range/enum/required/length/unknown-field rules are enforced by handwritten Go validation, not by generated code. A payload value {\"$repeat\": [\"x\", N]} stands for the string of N copies of x (boundary-length strings).",
+  "ring": [[-93.305, 44.947], [-93.295, 44.947], [-93.295, 44.953], [-93.305, 44.953], [-93.305, 44.947]],
+  "cases": [
+    {
+      "id": "site-create-minimal-polygon",
+      "targets": { "python": "SiteCreate", "go": "SiteCreate", "zod": "CreateSiteBody" },
+      "valid": true,
+      "note": "optional description omitted",
+      "payload": { "name": "Synthetic Site A", "geometry": { "type": "Polygon", "coordinates": [[[-93.305, 44.947], [-93.295, 44.947], [-93.295, 44.953], [-93.305, 44.953], [-93.305, 44.947]]] } }
+    },
+    {
+      "id": "site-create-multipolygon-with-description",
+      "targets": { "python": "SiteCreate", "go": "SiteCreate", "zod": "CreateSiteBody" },
+      "valid": true,
+      "payload": {
+        "name": "Hole",
+        "description": "A site with a hole",
+        "geometry": {
+          "type": "MultiPolygon",
+          "coordinates": [[
+            [[-93.2, 44.9], [-93.18, 44.9], [-93.18, 44.92], [-93.2, 44.92], [-93.2, 44.9]],
+            [[-93.195, 44.905], [-93.185, 44.905], [-93.185, 44.915], [-93.195, 44.915], [-93.195, 44.905]]
+          ]]
+        }
+      }
+    },
+    {
+      "id": "site-explicit-null-description",
+      "targets": { "python": "Site", "go": "Site" },
+      "valid": true,
+      "note": "required-nullable: present and null",
+      "payload": { "id": "7b1f0c52-3d1e-4a46-9f43-0a5f2b6c1e10", "name": "S", "description": null, "geometry": { "type": "MultiPolygon", "coordinates": [[[[-93.305, 44.947], [-93.295, 44.947], [-93.295, 44.953], [-93.305, 44.953], [-93.305, 44.947]]]] }, "areaSquareMeters": 573400.5, "createdAt": "2026-11-25T16:00:00Z" }
+    },
+    {
+      "id": "site-missing-required-nullable",
+      "targets": { "python": "Site", "go": "Site" },
+      "valid": false,
+      "go": "accepts",
+      "note": "description is required-nullable: absent is NOT the same as null",
+      "payload": { "id": "7b1f0c52-3d1e-4a46-9f43-0a5f2b6c1e10", "name": "S", "geometry": { "type": "MultiPolygon", "coordinates": [[[[-93.305, 44.947], [-93.295, 44.947], [-93.295, 44.953], [-93.305, 44.953], [-93.305, 44.947]]]] }, "areaSquareMeters": 1, "createdAt": "2026-11-25T16:00:00Z" }
+    },
+    {
+      "id": "site-list-empty",
+      "targets": { "python": "SiteList", "go": "SiteList", "zod": "ListSitesResponse" },
+      "valid": true,
+      "note": "empty collection is [] and nextCursor is null",
+      "payload": { "items": [], "nextCursor": null }
+    },
+    {
+      "id": "site-create-3d-position",
+      "targets": { "python": "SiteCreate", "go": "SiteCreate", "zod": "CreateSiteBody" },
+      "valid": false,
+      "go": "accepts",
+      "payload": { "name": "3D", "geometry": { "type": "Polygon", "coordinates": [[[-93.3, 44.9, 250], [-93.29, 44.9, 250], [-93.29, 44.91, 250], [-93.3, 44.9, 250]]] } }
+    },
+    {
+      "id": "site-create-short-ring",
+      "targets": { "python": "SiteCreate", "go": "SiteCreate", "zod": "CreateSiteBody" },
+      "valid": false,
+      "go": "accepts",
+      "payload": { "name": "Short", "geometry": { "type": "Polygon", "coordinates": [[[-93.3, 44.9], [-93.29, 44.9], [-93.3, 44.9]]] } }
+    },
+    {
+      "id": "site-create-point-geometry",
+      "targets": { "python": "SiteCreate", "zod": "CreateSiteBody" },
+      "valid": false,
+      "payload": { "name": "Point", "geometry": { "type": "Point", "coordinates": [-93.3, 44.9] } }
+    },
+    {
+      "id": "site-created-at-without-timezone",
+      "targets": { "python": "Site", "go": "Site" },
+      "valid": false,
+      "go": "rejects",
+      "note": "timestamps must carry an offset (UTC `Z`)",
+      "payload": { "id": "7b1f0c52-3d1e-4a46-9f43-0a5f2b6c1e10", "name": "S", "description": null, "geometry": { "type": "MultiPolygon", "coordinates": [[[[-93.305, 44.947], [-93.295, 44.947], [-93.295, 44.953], [-93.305, 44.953], [-93.305, 44.947]]]] }, "areaSquareMeters": 1, "createdAt": "2026-11-25T16:00:00" }
+    },
+    {
+      "id": "scene-unknown-cloud-cover",
+      "targets": { "python": "Scene", "go": "Scene" },
+      "valid": true,
+      "note": "unknown cloud cover is null, never 0",
+      "payload": { "id": "0b6b6a8c-6a0c-4b9e-8a0f-5c3b6d5a1f01", "provider": "synthetic", "collection": "synthetic-demo", "itemId": "synthetic-scene-0002", "acquiredAt": "2022-06-14T17:10:00Z", "cloudCoverPercent": null, "footprint": { "type": "MultiPolygon", "coordinates": [[[[-93.31, 44.94], [-93.29, 44.94], [-93.29, 44.96], [-93.31, 44.96], [-93.31, 44.94]]]] } }
+    },
+    {
+      "id": "scene-zero-cloud-cover",
+      "targets": { "python": "Scene", "go": "Scene" },
+      "valid": true,
+      "note": "0 is a real measurement and stays distinct from null",
+      "payload": { "id": "0b6b6a8c-6a0c-4b9e-8a0f-5c3b6d5a1f04", "provider": "synthetic", "collection": "synthetic-demo", "itemId": "synthetic-scene-0004", "acquiredAt": "2022-08-23T17:08:00Z", "cloudCoverPercent": 0, "footprint": { "type": "MultiPolygon", "coordinates": [[[[-93.31, 44.94], [-93.29, 44.94], [-93.29, 44.96], [-93.31, 44.96], [-93.31, 44.94]]]] } }
+    },
+    {
+      "id": "scene-cloud-cover-over-100",
+      "targets": { "python": "Scene", "go": "Scene" },
+      "valid": false,
+      "go": "accepts",
+      "payload": { "id": "0b6b6a8c-6a0c-4b9e-8a0f-5c3b6d5a1f04", "provider": "synthetic", "collection": "synthetic-demo", "itemId": "x", "acquiredAt": "2022-08-23T17:08:00Z", "cloudCoverPercent": 101, "footprint": { "type": "MultiPolygon", "coordinates": [[[[-93.31, 44.94], [-93.29, 44.94], [-93.29, 44.96], [-93.31, 44.96], [-93.31, 44.94]]]] } }
+    },
+    {
+      "id": "scene-search-request",
+      "targets": { "python": "SceneSearchRequest", "go": "SceneSearchRequest", "zod": "SearchSiteScenesBody" },
+      "valid": true,
+      "payload": { "startTime": "2022-05-01T00:00:00Z", "endTime": "2022-10-31T23:59:59Z", "maxCloudCover": 40, "limit": 20 }
+    },
+    {
+      "id": "scene-search-request-limit-zero",
+      "targets": { "python": "SceneSearchRequest", "go": "SceneSearchRequest", "zod": "SearchSiteScenesBody" },
+      "valid": false,
+      "go": "accepts",
+      "payload": { "startTime": "2022-05-01T00:00:00Z", "endTime": "2022-10-31T23:59:59Z", "limit": 0 }
+    },
+    {
+      "id": "scene-search-result-empty",
+      "targets": { "python": "SceneSearchResult", "go": "SceneSearchResult", "zod": "SearchSiteScenesResponse" },
+      "valid": true,
+      "payload": { "dataMode": "synthetic_demo", "searchedAt": "2026-11-25T16:05:00Z", "items": [], "nextCursor": null }
+    },
+    {
+      "id": "comparison-create",
+      "targets": { "python": "ComparisonCreate", "go": "ComparisonCreate", "zod": "CreateComparisonBody" },
+      "valid": true,
+      "payload": { "siteId": "7b1f0c52-3d1e-4a46-9f43-0a5f2b6c1e10", "beforeSceneId": "0b6b6a8c-6a0c-4b9e-8a0f-5c3b6d5a1f01", "afterSceneId": "0b6b6a8c-6a0c-4b9e-8a0f-5c3b6d5a1f04" }
+    },
+    {
+      "id": "comparison-create-bad-uuid",
+      "targets": { "python": "ComparisonCreate", "go": "ComparisonCreate", "zod": "CreateComparisonBody" },
+      "valid": false,
+      "go": "rejects",
+      "payload": { "siteId": "not-a-uuid", "beforeSceneId": "0b6b6a8c-6a0c-4b9e-8a0f-5c3b6d5a1f01", "afterSceneId": "0b6b6a8c-6a0c-4b9e-8a0f-5c3b6d5a1f04" }
+    },
+    {
+      "id": "job-accepted",
+      "targets": { "python": "JobAccepted", "go": "JobAccepted", "zod": "CreateComparisonResponse" },
+      "valid": true,
+      "payload": { "jobId": "5d0d2d9e-1f0b-4f0e-8b1e-2a6f3c4d5e60", "comparisonId": "9c8f7e6d-5b4a-4c3d-8e2f-1a0b9c8d7e6f", "state": "queued", "jobUrl": "/jobs/5d0d2d9e-1f0b-4f0e-8b1e-2a6f3c4d5e60" }
+    },
+    {
+      "id": "job-queued-all-nulls",
+      "targets": { "python": "Job", "go": "Job", "zod": "GetJobResponse" },
+      "valid": true,
+      "note": "queued job: every nullable field present as null",
+      "payload": { "id": "5d0d2d9e-1f0b-4f0e-8b1e-2a6f3c4d5e60", "comparisonId": "9c8f7e6d-5b4a-4c3d-8e2f-1a0b9c8d7e6f", "state": "queued", "attempts": 0, "maxAttempts": 3, "createdAt": "2026-11-25T16:10:00Z", "updatedAt": "2026-11-25T16:10:00Z", "startedAt": null, "finishedAt": null, "nextAttemptAt": "2026-11-25T16:10:00Z", "failure": null, "comparisonUrl": null }
+    },
+    {
+      "id": "job-failed-with-failure",
+      "targets": { "python": "Job", "go": "Job", "zod": "GetJobResponse" },
+      "valid": true,
+      "payload": { "id": "5d0d2d9e-1f0b-4f0e-8b1e-2a6f3c4d5e60", "comparisonId": "9c8f7e6d-5b4a-4c3d-8e2f-1a0b9c8d7e6f", "state": "failed", "attempts": 3, "maxAttempts": 3, "createdAt": "2026-11-25T16:10:00Z", "updatedAt": "2026-11-25T16:12:00Z", "startedAt": "2026-11-25T16:10:05Z", "finishedAt": "2026-11-25T16:12:00Z", "nextAttemptAt": null, "failure": { "code": "upstream_rate_limited", "message": "The imagery provider is rate limiting requests.", "retryable": true }, "comparisonUrl": null }
+    },
+    {
+      "id": "job-unknown-state",
+      "targets": { "python": "Job", "zod": "GetJobResponse" },
+      "valid": false,
+      "payload": { "id": "5d0d2d9e-1f0b-4f0e-8b1e-2a6f3c4d5e60", "comparisonId": "9c8f7e6d-5b4a-4c3d-8e2f-1a0b9c8d7e6f", "state": "paused", "attempts": 0, "maxAttempts": 3, "createdAt": "2026-11-25T16:10:00Z", "updatedAt": "2026-11-25T16:10:00Z", "startedAt": null, "finishedAt": null, "nextAttemptAt": null, "failure": null, "comparisonUrl": null }
+    },
+    {
+      "id": "review-create-without-note",
+      "targets": { "python": "ReviewCreate", "go": "ReviewCreate", "zod": "CreateComparisonReviewBody" },
+      "valid": true,
+      "note": "optional note omitted",
+      "payload": { "decision": "no_change" }
+    },
+    {
+      "id": "review-create-bad-decision",
+      "targets": { "python": "ReviewCreate", "go": "ReviewCreate", "zod": "CreateComparisonReviewBody" },
+      "valid": false,
+      "go": "accepts",
+      "payload": { "decision": "approved" }
+    },
+    {
+      "id": "review-null-note",
+      "targets": { "python": "Review", "go": "Review", "zod": "CreateComparisonReviewResponse" },
+      "valid": true,
+      "payload": { "id": "1a2b3c4d-5e6f-4a7b-8c9d-0e1f2a3b4c5d", "comparisonId": "9c8f7e6d-5b4a-4c3d-8e2f-1a0b9c8d7e6f", "decision": "change_observed", "note": null, "actorLabel": "local-demo-user", "createdAt": "2026-11-25T16:20:00Z" }
+    },
+    {
+      "id": "problem-validation-with-errors",
+      "targets": { "python": "Problem", "go": "Problem" },
+      "valid": true,
+      "payload": { "type": "about:blank", "title": "Validation failed", "status": 400, "code": "validation_failed", "requestId": "4f9c2d7e8a1b4c3d", "errors": [{ "pointer": "/geometry/coordinates/0", "message": "ring is not closed" }] }
+    },
+    {
+      "id": "problem-unknown-code",
+      "targets": { "python": "Problem", "go": "Problem" },
+      "valid": false,
+      "go": "accepts",
+      "payload": { "type": "about:blank", "title": "Boom", "status": 500, "code": "kaboom", "requestId": "4f9c2d7e8a1b4c3d" }
+    },
+    {
+      "id": "readiness-not-ready",
+      "targets": { "python": "Readiness", "go": "Readiness", "zod": "GetReadinessResponse" },
+      "valid": true,
+      "note": "database down: schemaVersion is null",
+      "payload": { "status": "not_ready", "database": "unavailable", "schemaVersion": null, "requiredSchemaVersion": 3 }
+    },
+    {
+      "id": "site-create-null-description",
+      "targets": { "python": "SiteCreate", "go": "SiteCreate", "zod": "CreateSiteBody" },
+      "valid": true,
+      "note": "optional AND nullable on input: null means 'no description', same as omitting it",
+      "payload": { "name": "S", "description": null, "geometry": { "type": "Polygon", "coordinates": [[[-93.305, 44.947], [-93.295, 44.947], [-93.295, 44.953], [-93.305, 44.953], [-93.305, 44.947]]] } }
+    },
+    {
+      "id": "site-create-name-at-120",
+      "targets": { "python": "SiteCreate", "go": "SiteCreate", "zod": "CreateSiteBody" },
+      "valid": true,
+      "payload": { "name": { "$repeat": ["a", 120] }, "geometry": { "type": "Polygon", "coordinates": [[[-93.305, 44.947], [-93.295, 44.947], [-93.295, 44.953], [-93.305, 44.953], [-93.305, 44.947]]] } }
+    },
+    {
+      "id": "site-create-description-at-1000",
+      "targets": { "python": "SiteCreate", "go": "SiteCreate", "zod": "CreateSiteBody" },
+      "valid": true,
+      "payload": { "name": "S", "description": { "$repeat": ["d", 1000] }, "geometry": { "type": "Polygon", "coordinates": [[[-93.305, 44.947], [-93.295, 44.947], [-93.295, 44.953], [-93.305, 44.953], [-93.305, 44.947]]] } }
+    },
+    {
+      "id": "site-create-name-at-121",
+      "targets": { "python": "SiteCreate", "go": "SiteCreate", "zod": "CreateSiteBody" },
+      "valid": false,
+      "go": "accepts",
+      "payload": { "name": { "$repeat": ["a", 121] }, "geometry": { "type": "Polygon", "coordinates": [[[-93.305, 44.947], [-93.295, 44.947], [-93.295, 44.953], [-93.305, 44.953], [-93.305, 44.947]]] } }
+    },
+    {
+      "id": "site-create-name-empty",
+      "targets": { "python": "SiteCreate", "go": "SiteCreate", "zod": "CreateSiteBody" },
+      "valid": false,
+      "go": "accepts",
+      "payload": { "name": "", "geometry": { "type": "Polygon", "coordinates": [[[-93.305, 44.947], [-93.295, 44.947], [-93.295, 44.953], [-93.305, 44.953], [-93.305, 44.947]]] } }
+    },
+    {
+      "id": "site-create-description-at-1001",
+      "targets": { "python": "SiteCreate", "go": "SiteCreate", "zod": "CreateSiteBody" },
+      "valid": false,
+      "go": "accepts",
+      "payload": { "name": "S", "description": { "$repeat": ["d", 1001] }, "geometry": { "type": "Polygon", "coordinates": [[[-93.305, 44.947], [-93.295, 44.947], [-93.295, 44.953], [-93.305, 44.953], [-93.305, 44.947]]] } }
+    },
+    {
+      "id": "site-create-missing-geometry",
+      "targets": { "python": "SiteCreate", "go": "SiteCreate", "zod": "CreateSiteBody" },
+      "valid": false,
+      "go": "accepts",
+      "payload": { "name": "S" }
+    },
+    {
+      "id": "site-create-null-name",
+      "targets": { "python": "SiteCreate", "go": "SiteCreate", "zod": "CreateSiteBody" },
+      "valid": false,
+      "go": "accepts",
+      "note": "null for a required, non-nullable property",
+      "payload": { "name": null, "geometry": { "type": "Polygon", "coordinates": [[[-93.305, 44.947], [-93.295, 44.947], [-93.295, 44.953], [-93.305, 44.953], [-93.305, 44.947]]] } }
+    },
+    {
+      "id": "site-create-unknown-property",
+      "targets": { "python": "SiteCreate", "go": "SiteCreate", "zod": "CreateSiteBody" },
+      "valid": false,
+      "go": "accepts",
+      "note": "additionalProperties is false; the Go decoder must be configured to reject unknown fields",
+      "payload": { "name": "S", "owner": "x", "geometry": { "type": "Polygon", "coordinates": [[[-93.305, 44.947], [-93.295, 44.947], [-93.295, 44.953], [-93.305, 44.953], [-93.305, 44.947]]] } }
+    },
+    {
+      "id": "site-create-name-not-a-string",
+      "targets": { "python": "SiteCreate", "go": "SiteCreate", "zod": "CreateSiteBody" },
+      "valid": false,
+      "go": "rejects",
+      "payload": { "name": 5, "geometry": { "type": "Polygon", "coordinates": [[[-93.305, 44.947], [-93.295, 44.947], [-93.295, 44.953], [-93.305, 44.953], [-93.305, 44.947]]] } }
+    },
+    {
+      "id": "site-create-coordinate-as-string",
+      "targets": { "python": "SiteCreate", "go": "SiteCreate", "zod": "CreateSiteBody" },
+      "valid": false,
+      "go": "accepts",
+      "note": "numbers are never coerced from strings; the generated Go geometry union keeps raw JSON until AsPolygon/AsMultiPolygon, so handwritten decoding must reject this",
+      "payload": { "name": "S", "geometry": { "type": "Polygon", "coordinates": [[["-93.305", 44.947], [-93.295, 44.947], [-93.295, 44.953], [-93.305, 44.953], ["-93.305", 44.947]]] } }
+    },
+    {
+      "id": "site-create-position-with-one-number",
+      "targets": { "python": "SiteCreate", "go": "SiteCreate", "zod": "CreateSiteBody" },
+      "valid": false,
+      "go": "accepts",
+      "payload": { "name": "S", "geometry": { "type": "Polygon", "coordinates": [[[-93.305], [-93.295, 44.947], [-93.295, 44.953], [-93.305, 44.953], [-93.305]]] } }
+    },
+    {
+      "id": "site-create-multipolygon-without-polygons",
+      "targets": { "python": "SiteCreate", "go": "SiteCreate", "zod": "CreateSiteBody" },
+      "valid": false,
+      "go": "accepts",
+      "payload": { "name": "S", "geometry": { "type": "MultiPolygon", "coordinates": [] } }
+    },
+    {
+      "id": "review-create-null-note",
+      "targets": { "python": "ReviewCreate", "go": "ReviewCreate", "zod": "CreateComparisonReviewBody" },
+      "valid": true,
+      "note": "optional AND nullable on input: null means 'no note', same as omitting it",
+      "payload": { "decision": "no_change", "note": null }
+    },
+    {
+      "id": "review-create-note-at-2000",
+      "targets": { "python": "ReviewCreate", "go": "ReviewCreate", "zod": "CreateComparisonReviewBody" },
+      "valid": true,
+      "payload": { "decision": "uncertain", "note": { "$repeat": ["n", 2000] } }
+    },
+    {
+      "id": "review-create-note-at-2001",
+      "targets": { "python": "ReviewCreate", "go": "ReviewCreate", "zod": "CreateComparisonReviewBody" },
+      "valid": false,
+      "go": "accepts",
+      "payload": { "decision": "uncertain", "note": { "$repeat": ["n", 2001] } }
+    },
+    {
+      "id": "review-create-missing-decision",
+      "targets": { "python": "ReviewCreate", "go": "ReviewCreate", "zod": "CreateComparisonReviewBody" },
+      "valid": false,
+      "go": "accepts",
+      "payload": { "note": "no decision" }
+    },
+    {
+      "id": "review-create-decision-wrong-case",
+      "targets": { "python": "ReviewCreate", "go": "ReviewCreate", "zod": "CreateComparisonReviewBody" },
+      "valid": false,
+      "go": "accepts",
+      "payload": { "decision": "Change_Observed" }
+    },
+    {
+      "id": "review-list-empty",
+      "targets": { "python": "ReviewList", "go": "ReviewList", "zod": "ListComparisonReviewsResponse" },
+      "valid": true,
+      "payload": { "items": [], "nextCursor": null }
+    },
+    {
+      "id": "review-list-with-next-cursor",
+      "targets": { "python": "ReviewList", "go": "ReviewList", "zod": "ListComparisonReviewsResponse" },
+      "valid": true,
+      "payload": { "items": [{ "id": "1a2b3c4d-5e6f-4a7b-8c9d-0e1f2a3b4c5d", "comparisonId": "9c8f7e6d-5b4a-4c3d-8e2f-1a0b9c8d7e6f", "decision": "uncertain", "note": "later", "actorLabel": "local-demo-user", "createdAt": "2026-11-25T16:30:00Z" }], "nextCursor": "opaque-token" }
+    },
+    {
+      "id": "review-list-items-null",
+      "targets": { "python": "ReviewList", "go": "ReviewList", "zod": "ListComparisonReviewsResponse" },
+      "valid": false,
+      "go": "accepts",
+      "note": "collections are [], never null",
+      "payload": { "items": null, "nextCursor": null }
+    },
+    {
+      "id": "scene-search-request-offset-timestamps",
+      "targets": { "python": "SceneSearchRequest", "go": "SceneSearchRequest", "zod": "SearchSiteScenesBody" },
+      "valid": true,
+      "note": "inputs may use any RFC 3339 offset; servers normalize to UTC and always answer with Z",
+      "payload": { "startTime": "2022-05-01T00:00:00+02:00", "endTime": "2022-10-31T23:59:59-05:00", "limit": 20 }
+    },
+    {
+      "id": "scene-search-request-bounds-ok",
+      "targets": { "python": "SceneSearchRequest", "go": "SceneSearchRequest", "zod": "SearchSiteScenesBody" },
+      "valid": true,
+      "payload": { "startTime": "2022-05-01T00:00:00Z", "endTime": "2022-05-02T00:00:00Z", "maxCloudCover": 0, "limit": 50 }
+    },
+    {
+      "id": "scene-search-request-limit-51",
+      "targets": { "python": "SceneSearchRequest", "go": "SceneSearchRequest", "zod": "SearchSiteScenesBody" },
+      "valid": false,
+      "go": "accepts",
+      "payload": { "startTime": "2022-05-01T00:00:00Z", "endTime": "2022-05-02T00:00:00Z", "limit": 51 }
+    },
+    {
+      "id": "scene-search-request-limit-as-string",
+      "targets": { "python": "SceneSearchRequest", "go": "SceneSearchRequest", "zod": "SearchSiteScenesBody" },
+      "valid": false,
+      "go": "rejects",
+      "note": "no coercion of numeric strings",
+      "payload": { "startTime": "2022-05-01T00:00:00Z", "endTime": "2022-05-02T00:00:00Z", "limit": "20" }
+    },
+    {
+      "id": "scene-search-request-limit-fractional",
+      "targets": { "python": "SceneSearchRequest", "go": "SceneSearchRequest", "zod": "SearchSiteScenesBody" },
+      "valid": false,
+      "go": "rejects",
+      "payload": { "startTime": "2022-05-01T00:00:00Z", "endTime": "2022-05-02T00:00:00Z", "limit": 20.5 }
+    },
+    {
+      "id": "scene-search-request-max-cloud-101",
+      "targets": { "python": "SceneSearchRequest", "go": "SceneSearchRequest", "zod": "SearchSiteScenesBody" },
+      "valid": false,
+      "go": "accepts",
+      "payload": { "startTime": "2022-05-01T00:00:00Z", "endTime": "2022-05-02T00:00:00Z", "maxCloudCover": 101 }
+    },
+    {
+      "id": "scene-search-request-max-cloud-negative",
+      "targets": { "python": "SceneSearchRequest", "go": "SceneSearchRequest", "zod": "SearchSiteScenesBody" },
+      "valid": false,
+      "go": "accepts",
+      "payload": { "startTime": "2022-05-01T00:00:00Z", "endTime": "2022-05-02T00:00:00Z", "maxCloudCover": -1 }
+    },
+    {
+      "id": "scene-search-request-time-without-zone",
+      "targets": { "python": "SceneSearchRequest", "go": "SceneSearchRequest", "zod": "SearchSiteScenesBody" },
+      "valid": false,
+      "go": "rejects",
+      "payload": { "startTime": "2022-05-01T00:00:00", "endTime": "2022-05-02T00:00:00Z" }
+    },
+    {
+      "id": "scene-search-request-date-only",
+      "targets": { "python": "SceneSearchRequest", "go": "SceneSearchRequest", "zod": "SearchSiteScenesBody" },
+      "valid": false,
+      "go": "rejects",
+      "payload": { "startTime": "2022-05-01", "endTime": "2022-05-02" }
+    },
+    {
+      "id": "comparison-create-missing-site-id",
+      "targets": { "python": "ComparisonCreate", "go": "ComparisonCreate", "zod": "CreateComparisonBody" },
+      "valid": false,
+      "go": "accepts",
+      "payload": { "beforeSceneId": "0b6b6a8c-6a0c-4b9e-8a0f-5c3b6d5a1f01", "afterSceneId": "0b6b6a8c-6a0c-4b9e-8a0f-5c3b6d5a1f04" }
+    },
+    {
+      "id": "comparison-create-unknown-property",
+      "targets": { "python": "ComparisonCreate", "go": "ComparisonCreate", "zod": "CreateComparisonBody" },
+      "valid": false,
+      "go": "accepts",
+      "payload": { "siteId": "7b1f0c52-3d1e-4a46-9f43-0a5f2b6c1e10", "beforeSceneId": "0b6b6a8c-6a0c-4b9e-8a0f-5c3b6d5a1f01", "afterSceneId": "0b6b6a8c-6a0c-4b9e-8a0f-5c3b6d5a1f04", "force": true }
+    },
+    {
+      "id": "problem-request-id-too-short",
+      "targets": { "python": "Problem", "go": "Problem" },
+      "valid": false,
+      "go": "accepts",
+      "payload": { "type": "about:blank", "title": "Boom", "status": 500, "code": "internal_error", "requestId": "abc" }
+    },
+    {
+      "id": "problem-status-below-400",
+      "targets": { "python": "Problem", "go": "Problem" },
+      "valid": false,
+      "go": "accepts",
+      "payload": { "type": "about:blank", "title": "Fine?", "status": 200, "code": "internal_error", "requestId": "4f9c2d7e8a1b4c3d" }
+    },
+    {
+      "id": "job-attempts-above-maximum",
+      "targets": { "python": "Job", "go": "Job", "zod": "GetJobResponse" },
+      "valid": false,
+      "go": "accepts",
+      "payload": { "id": "5d0d2d9e-1f0b-4f0e-8b1e-2a6f3c4d5e60", "comparisonId": "9c8f7e6d-5b4a-4c3d-8e2f-1a0b9c8d7e6f", "state": "queued", "attempts": 21, "maxAttempts": 3, "createdAt": "2026-11-25T16:10:00Z", "updatedAt": "2026-11-25T16:10:00Z", "startedAt": null, "finishedAt": null, "nextAttemptAt": null, "failure": null, "comparisonUrl": null }
+    }
+  ]
+}

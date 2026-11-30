@@ -1,0 +1,10 @@
+# Redocly CLI 2.x configuration for the SiteWatch contract.
+extends:
+  - recommended
+
+rules:
+  # Health probes legitimately document only 200/503.
+  operation-4xx-response: off
+  # Local demo contract; no production servers are declared.
+  no-empty-servers: off
+  security-defined: off

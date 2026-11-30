@@ -1,0 +1,20 @@
+{
+  "note": "Shared expectation for the cross-language round trip (tests/db/run.py). Whatever one language writes, the other must read back exactly. Includes a hole-bearing MultiPolygon (from fixtures/planet/sites.json), an exact decimal, nested JSON, and non-ASCII text.",
+  "siteFixtureId": "multipolygon-with-hole",
+  "scene": {
+    "provider": "synthetic",
+    "collection": "xlang",
+    "beforeAcquiredAt": "2022-06-14T17:10:00Z",
+    "afterAcquiredAt": "2022-09-26T17:12:00Z",
+    "cloudCoverPercent": "33.33",
+    "footprint": {
+      "type": "Polygon",
+      "coordinates": [[[-93.31, 44.94], [-93.29, 44.94], [-93.29, 44.96], [-93.31, 44.96], [-93.31, 44.94]]]
+    },
+    "metadata": { "n": 1, "nested": { "b": [1, 2] }, "text": "café ☃" }
+  },
+  "review": {
+    "decision": "change_observed",
+    "note": "Unicode note: café ☃ — résumé"
+  }
+}

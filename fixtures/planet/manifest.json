@@ -1,0 +1,48 @@
+{
+  "generator": "tools/fixtures/generate_synthetic_images.py",
+  "note": "pixel_sha256 hashes raw RGB pixels; PNG bytes may vary across zlib builds.",
+  "images": [
+    {
+      "image": "images/scene-0001.png",
+      "width": 128,
+      "height": 128,
+      "media_type": "image/png",
+      "pixel_sha256": "66de4774f81b1046dc2d245843f4b32c25aef72562ecc7bdd47ecb18e9c9db04"
+    },
+    {
+      "image": "images/scene-0002.png",
+      "width": 128,
+      "height": 128,
+      "media_type": "image/png",
+      "pixel_sha256": "94f61eefdf6275393e389fb1aa755341664a73f0e11bc64f2f138a10cd886336"
+    },
+    {
+      "image": "images/scene-0003.png",
+      "width": 128,
+      "height": 128,
+      "media_type": "image/png",
+      "pixel_sha256": "edb27dbce4376002c9cd2b1a4e3f7add1d98b5261a9121c8439adbe280600421"
+    },
+    {
+      "image": "images/scene-0004.png",
+      "width": 128,
+      "height": 128,
+      "media_type": "image/png",
+      "pixel_sha256": "5cc1834fe7a71bdf77e063b213025b70cab8394b19ee39af35e9462203a5beb8"
+    },
+    {
+      "image": "images/scene-0005.png",
+      "width": 128,
+      "height": 128,
+      "media_type": "image/png",
+      "pixel_sha256": "398fde4b446e678a43866f8d572a6789a929bbb188b203c476ea96f6d7d3209c"
+    },
+    {
+      "image": "images/scene-0006.png",
+      "width": 128,
+      "height": 128,
+      "media_type": "image/png",
+      "pixel_sha256": "878a29d17734564c300631167cd064eda6f62e8eca67bc4bd021bacd4c4c65b1"
+    }
+  ]
+}

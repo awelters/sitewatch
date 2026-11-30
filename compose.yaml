@@ -1,0 +1,143 @@
+# Exactly one backend and its matching worker run: choose a profile through the wrapper, which also
+# runs the preflight that rejects selecting both.
+#   scripts\compose.ps1 python up --build -d     # or: scripts/compose.sh python up --build -d
+#   scripts\compose.ps1 go up --build -d
+# Order: db healthy -> migrate (the only process that applies migrations) completes -> api and
+# worker start; the API readiness endpoint reports the schema version independently.
+# The api/worker containers use fixed names shared by both backends, so starting both profiles
+# fails with a container-name conflict instead of running two workers on the same jobs.
+# No Planet credentials are passed to any container; fake mode is the default, and the database
+# volume (db-data) is preserved unless `down -v` is run explicitly.
+
+name: sitewatch
+
+x-app-env: &app-env
+  SITEWATCH_PLANET_MODE: ${SITEWATCH_PLANET_MODE:-fake}
+  SITEWATCH_ARTIFACT_DIR: /data/artifacts
+  SITEWATCH_API_ADDR: 0.0.0.0:8000
+  SITEWATCH_API_HOST: 0.0.0.0
+  SITEWATCH_WORKER_POLL_INTERVAL_SECONDS: ${SITEWATCH_WORKER_POLL_INTERVAL_SECONDS:-1}
+  SITEWATCH_DATABASE_URL: postgresql://${POSTGRES_USER:-sitewatch}:${POSTGRES_PASSWORD:-sitewatch-dev-only}@db:5432/${POSTGRES_DB:-sitewatch}
+
+services:
+  db:
+    image: postgis/postgis:17-3.6@sha256:1ac10b2551ba84ae05db8e7da477afcd0a3fede99bcb7705da2ee157390cb095
+    platform: linux/amd64 # the official PostGIS image is amd64-only; Apple Silicon runs it emulated
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-sitewatch}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-sitewatch-dev-only}
+      POSTGRES_DB: ${POSTGRES_DB:-sitewatch}
+    ports:
+      - "127.0.0.1:5432:5432"
+    volumes:
+      - db-data:/var/lib/postgresql/data
+    # TCP (-h 127.0.0.1), not the default Unix socket: on a first start the image runs a temporary
+    # init server that listens on the socket only, and a socket check would report healthy too early.
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+
+  migrate:
+    build:
+      context: .
+      dockerfile: infra/migrate.Dockerfile
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      GOOSE_DRIVER: postgres
+      GOOSE_DBSTRING: postgresql://${POSTGRES_USER:-sitewatch}:${POSTGRES_PASSWORD:-sitewatch-dev-only}@db:5432/${POSTGRES_DB:-sitewatch}?sslmode=disable
+      GOOSE_MIGRATION_DIR: /migrations
+    volumes:
+      - ./contracts/db/migrations:/migrations:ro
+    command: ["up"]
+    restart: "no"
+
+  api-python:
+    profiles: [python]
+    container_name: sitewatch-api
+    build:
+      context: .
+      dockerfile: infra/api-python.Dockerfile
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+    environment: *app-env
+    volumes:
+      - artifacts:/data/artifacts
+    ports:
+      - "127.0.0.1:8000:8000"
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "python", "-c", "import sys,urllib.request as u; sys.exit(0 if u.urlopen('http://127.0.0.1:8000/health/ready', timeout=2).status == 200 else 1)"]
+      interval: 5s
+      timeout: 4s
+      retries: 20
+    command: ["python", "-m", "sitewatch", "api"]
+
+  worker-python:
+    profiles: [python]
+    container_name: sitewatch-worker
+    build:
+      context: .
+      dockerfile: infra/api-python.Dockerfile
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+    environment: *app-env
+    volumes:
+      - artifacts:/data/artifacts
+    restart: unless-stopped
+    command: ["python", "-m", "sitewatch", "worker"]
+
+  api-go:
+    profiles: [go]
+    container_name: sitewatch-api
+    build:
+      context: .
+      dockerfile: infra/api-go.Dockerfile
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+    environment: *app-env
+    volumes:
+      - artifacts:/data/artifacts
+    ports:
+      - "127.0.0.1:8000:8000"
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:8000/health/ready"]
+      interval: 5s
+      timeout: 4s
+      retries: 20
+    command: ["api"]
+
+  worker-go:
+    profiles: [go]
+    container_name: sitewatch-worker
+    build:
+      context: .
+      dockerfile: infra/api-go.Dockerfile
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+    environment: *app-env
+    volumes:
+      - artifacts:/data/artifacts
+    restart: unless-stopped
+    command: ["worker"]
+
+  web:
+    build:
+      context: .
+      dockerfile: infra/web.Dockerfile
+    environment:
+      SITEWATCH_API_UPSTREAM: sitewatch-api:8000 # same name for either backend
+    ports:
+      - "127.0.0.1:8080:8080"
+
+volumes:
+  db-data:
+  artifacts:

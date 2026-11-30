@@ -1,0 +1,11 @@
+{
+  "note": "Provider outcomes the deterministic fake must be able to produce. The trigger mechanism is defined in contracts/README.md (\"Fake data mode\"): the exact site name `fake-outcome:<id>`; render-phase outcomes use the ids render-denied, render-timeout, render-rate-limited and processing-failed. Both backends use it, and tests/api/http-cases.json exercises it.",
+  "scenarios": [
+    { "id": "empty-results", "operation": "search", "outcome": "empty_results" },
+    { "id": "malformed-geometry", "operation": "search", "outcome": "invalid_request", "site_fixture": "polygon-self-intersecting" },
+    { "id": "access-denied", "operation": "search_or_render", "outcome": "upstream_denied", "equivalent_http_status": 403 },
+    { "id": "rate-limited", "operation": "search_or_render", "outcome": "rate_limited", "equivalent_http_status": 429, "retry_after_seconds": 2 },
+    { "id": "timeout", "operation": "search_or_render", "outcome": "timeout" },
+    { "id": "failed-processing", "operation": "render", "outcome": "processing_failed" }
+  ]
+}

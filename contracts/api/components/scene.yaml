@@ -1,0 +1,125 @@
+DataMode:
+  type: string
+  description: >-
+    Which kind of data produced a result. Always shown in the UI. `synthetic_demo` data is generated
+    by this project and is not satellite imagery.
+  enum: [synthetic_demo, planet_sandbox, public_imagery]
+
+Scene:
+  type: object
+  description: >-
+    A candidate acquisition returned by a search and remembered by the server. `id` is the
+    application identifier used by `createComparison`.
+  required: [id, provider, collection, itemId, acquiredAt, cloudCoverPercent, footprint]
+  additionalProperties: false
+  properties:
+    id:
+      type: string
+      format: uuid
+    provider:
+      type: string
+      maxLength: 64
+      description: Provider name, for example `synthetic` or `planet`.
+    collection:
+      type: string
+      maxLength: 128
+    itemId:
+      type: string
+      maxLength: 256
+      description: Provider item identity. Opaque; never dereferenced as a URL.
+    acquiredAt:
+      type: string
+      format: date-time
+      description: When the scene was acquired (UTC). Distinct from the search time.
+    cloudCoverPercent:
+      type: [number, "null"]
+      format: double
+      minimum: 0
+      maximum: 100
+      description: >-
+        Percent cloud cover when the provider supplies it; `null` when unknown. Missing quality
+        metadata is never reported as 0.
+    footprint:
+      $ref: "geometry.yaml#/MultiPolygon"
+      description: >-
+        The provider's footprint of the scene, always a `MultiPolygon` (a provider polygon that
+        crosses the antimeridian is split at 180 degrees). The site rules in `Geometry` (area limit,
+        antimeridian check) do NOT apply to footprints; the stored footprint only has to be a valid,
+        non-empty geometry within the coordinate range. Footprints are not changed by later searches.
+  examples:
+    - id: 0b6b6a8c-6a0c-4b9e-8a0f-5c3b6d5a1f01
+      provider: synthetic
+      collection: synthetic-demo
+      itemId: synthetic-scene-0002
+      acquiredAt: "2022-06-14T17:10:00Z"
+      cloudCoverPercent: null
+      footprint:
+        type: MultiPolygon
+        coordinates:
+          - - [[-93.31, 44.94], [-93.29, 44.94], [-93.29, 44.96], [-93.31, 44.96], [-93.31, 44.94]]
+
+SceneSearchRequest:
+  type: object
+  description: Catalog search over the site's geometry. The interval may span at most 366 days.
+  required: [startTime, endTime]
+  additionalProperties: false
+  properties:
+    startTime:
+      type: string
+      format: date-time
+    endTime:
+      type: string
+      format: date-time
+      description: Must be after `startTime`.
+    maxCloudCover:
+      type: number
+      format: double
+      minimum: 0
+      maximum: 100
+      description: >-
+        Optional filter. Scenes with unknown cloud cover are still returned (they are not treated as 0).
+    limit:
+      type: integer
+      minimum: 1
+      maximum: 50
+      default: 20
+    cursor:
+      type: string
+      minLength: 1
+      maxLength: 512
+      description: Opaque token from a previous `nextCursor`; bound to the site and the other fields of this request.
+  examples:
+    - startTime: "2022-05-01T00:00:00Z"
+      endTime: "2022-10-31T23:59:59Z"
+      maxCloudCover: 40
+      limit: 20
+
+SceneSearchResult:
+  type: object
+  description: >-
+    One page of scenes ordered OLDEST FIRST (`acquiredAt` ascending, then `id` ascending); the
+    cursor continues that order. Scenes whose footprint does not intersect the site are never
+    returned.
+  required: [dataMode, searchedAt, items, nextCursor]
+  additionalProperties: false
+  properties:
+    dataMode:
+      $ref: "#/DataMode"
+    searchedAt:
+      type: string
+      format: date-time
+      description: When this search ran (UTC). Distinct from each scene's `acquiredAt`.
+    items:
+      type: array
+      maxItems: 50
+      description: Empty array (never null) when no imagery matches.
+      items:
+        $ref: "#/Scene"
+    nextCursor:
+      type: [string, "null"]
+      maxLength: 512
+  examples:
+    - dataMode: synthetic_demo
+      searchedAt: "2026-11-25T16:05:00Z"
+      items: []
+      nextCursor: null

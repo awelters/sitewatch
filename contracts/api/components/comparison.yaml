@@ -1,0 +1,536 @@
+JobState:
+  type: string
+  description: >-
+    `queued` (also used while waiting for a retry; see `attempts` and `nextAttemptAt`), `running`,
+    `succeeded`, `failed` (terminal). Delivery is at-least-once: a job may run more than once.
+  enum: [queued, running, succeeded, failed]
+
+JobFailureCode:
+  type: string
+  description: Safe, stable failure category. Never includes provider response bodies.
+  enum:
+    - upstream_denied
+    - upstream_rate_limited
+    - upstream_timeout
+    - upstream_unavailable
+    - no_imagery
+    - processing_failed
+    - artifact_failed
+    - internal_error
+
+JobFailure:
+  type: object
+  required: [code, message, retryable]
+  additionalProperties: false
+  properties:
+    code:
+      $ref: "#/JobFailureCode"
+    message:
+      type: string
+      maxLength: 500
+      description: Safe explanation suitable for display.
+    retryable:
+      type: boolean
+      description: Whether submitting the comparison again may succeed.
+
+ComparisonCreate:
+  type: object
+  description: >-
+    Request to compare two scenes for a site. Sent with an `Idempotency-Key` header. Both scenes must
+    already be known to the server from an earlier search, their footprints must intersect the site,
+    they must be different, and `beforeSceneId` must be acquired strictly earlier than
+    `afterSceneId`. An unknown `siteId` or scene id is `404 not_found`; the other violations are
+    `400 validation_failed` with a pointer to the offending property.
+  required: [siteId, beforeSceneId, afterSceneId]
+  additionalProperties: false
+  properties:
+    siteId:
+      type: string
+      format: uuid
+    beforeSceneId:
+      type: string
+      format: uuid
+      description: A `Scene.id` returned by an earlier search.
+    afterSceneId:
+      type: string
+      format: uuid
+      description: A `Scene.id` returned by an earlier search.
+  examples:
+    - siteId: 7b1f0c52-3d1e-4a46-9f43-0a5f2b6c1e10
+      beforeSceneId: 0b6b6a8c-6a0c-4b9e-8a0f-5c3b6d5a1f01
+      afterSceneId: 0b6b6a8c-6a0c-4b9e-8a0f-5c3b6d5a1f04
+
+JobAccepted:
+  type: object
+  description: >-
+    Returned with HTTP 202. The work is already persisted when this is sent. A replay of the same
+    `Idempotency-Key` and body returns the SAME `jobId` and `comparisonId`; `state` is the job's
+    current state at the time of the replay, not a stored copy of the first response.
+  required: [jobId, comparisonId, state, jobUrl]
+  additionalProperties: false
+  properties:
+    jobId:
+      type: string
+      format: uuid
+    comparisonId:
+      type: string
+      format: uuid
+    state:
+      $ref: "#/JobState"
+    jobUrl:
+      type: string
+      maxLength: 200
+      description: Relative URL of the job resource, for example `/jobs/{jobId}`.
+  examples:
+    - jobId: 5d0d2d9e-1f0b-4f0e-8b1e-2a6f3c4d5e60
+      comparisonId: 9c8f7e6d-5b4a-4c3d-8e2f-1a0b9c8d7e6f
+      state: queued
+      jobUrl: /jobs/5d0d2d9e-1f0b-4f0e-8b1e-2a6f3c4d5e60
+
+Job:
+  type: object
+  required:
+    - id
+    - comparisonId
+    - state
+    - attempts
+    - maxAttempts
+    - createdAt
+    - updatedAt
+    - startedAt
+    - finishedAt
+    - nextAttemptAt
+    - failure
+    - comparisonUrl
+  additionalProperties: false
+  properties:
+    id:
+      type: string
+      format: uuid
+    comparisonId:
+      type: string
+      format: uuid
+    state:
+      $ref: "#/JobState"
+    attempts:
+      type: integer
+      minimum: 0
+      maximum: 20
+    maxAttempts:
+      type: integer
+      minimum: 1
+      maximum: 20
+    createdAt:
+      type: string
+      format: date-time
+    updatedAt:
+      type: string
+      format: date-time
+    startedAt:
+      type: [string, "null"]
+      format: date-time
+      description: First time a worker started this job; `null` until then.
+    finishedAt:
+      type: [string, "null"]
+      format: date-time
+      description: When the job reached `succeeded` or `failed`; `null` otherwise.
+    nextAttemptAt:
+      type: [string, "null"]
+      format: date-time
+      description: Scheduled time of the next attempt while `queued`; `null` otherwise.
+    failure:
+      oneOf:
+        - $ref: "#/JobFailure"
+        - type: "null"
+      description: Present only when `state` is `failed`.
+    comparisonUrl:
+      type: [string, "null"]
+      maxLength: 200
+      description: Relative URL of the finished comparison when `state` is `succeeded`; `null` otherwise.
+  examples:
+    - id: 5d0d2d9e-1f0b-4f0e-8b1e-2a6f3c4d5e60
+      comparisonId: 9c8f7e6d-5b4a-4c3d-8e2f-1a0b9c8d7e6f
+      state: queued
+      attempts: 0
+      maxAttempts: 3
+      createdAt: "2026-11-25T16:10:00Z"
+      updatedAt: "2026-11-25T16:10:00Z"
+      startedAt: null
+      finishedAt: null
+      nextAttemptAt: "2026-11-25T16:10:00Z"
+      failure: null
+      comparisonUrl: null
+
+Bounds:
+  type: object
+  description: Geographic bounds of a rendered image in `Artifact.crs` (WGS84 degrees).
+  required: [west, south, east, north]
+  additionalProperties: false
+  properties:
+    west:
+      type: number
+      format: double
+      minimum: -180
+      maximum: 180
+    south:
+      type: number
+      format: double
+      minimum: -90
+      maximum: 90
+    east:
+      type: number
+      format: double
+      minimum: -180
+      maximum: 180
+    north:
+      type: number
+      format: double
+      minimum: -90
+      maximum: 90
+
+ArtifactRole:
+  type: string
+  enum: [before, after]
+
+Artifact:
+  type: object
+  description: A rendered image stored by the application.
+  required: [id, role, url, mediaType, width, height, crs, bounds, sha256, acquiredAt]
+  additionalProperties: false
+  properties:
+    id:
+      type: string
+      format: uuid
+    role:
+      $ref: "#/ArtifactRole"
+    url:
+      type: string
+      maxLength: 200
+      description: Relative URL, `/artifacts/{id}`. Never an upstream or signed URL.
+    mediaType:
+      type: string
+      enum: [image/png]
+    width:
+      type: integer
+      minimum: 1
+      maximum: 1024
+    height:
+      type: integer
+      minimum: 1
+      maximum: 1024
+    crs:
+      type: string
+      enum: ["EPSG:4326"]
+      description: Coordinate reference system of `bounds`; the image is rendered to match these bounds exactly.
+    bounds:
+      $ref: "#/Bounds"
+    sha256:
+      type: string
+      pattern: "^[0-9a-f]{64}$"
+      description: Lowercase hex SHA-256 of the image bytes.
+    acquiredAt:
+      type: string
+      format: date-time
+      description: Acquisition time of the scene this image represents.
+
+RenderParameters:
+  type: object
+  description: Parameters used to render both images. Recorded for provenance.
+  required: [width, height, bandCombination]
+  additionalProperties: false
+  properties:
+    width:
+      type: integer
+      minimum: 1
+      maximum: 1024
+    height:
+      type: integer
+      minimum: 1
+      maximum: 1024
+    bandCombination:
+      type: string
+      enum: [true_color]
+
+Provenance:
+  type: object
+  description: >-
+    Where the images came from. A provider may mosaic several acquisitions; `sourceItemIds` lists the
+    sources actually used, not just the requested scene.
+  required: [dataMode, provider, collection, attribution, license, mosaicking, sourceItemIds, renderedAt]
+  additionalProperties: false
+  properties:
+    dataMode:
+      $ref: "scene.yaml#/DataMode"
+    provider:
+      type: string
+      maxLength: 64
+    collection:
+      type: string
+      maxLength: 128
+    attribution:
+      type: string
+      maxLength: 500
+      description: Dataset attribution that must be displayed with the images.
+    license:
+      type: string
+      maxLength: 200
+      description: Dataset license, for example `CC-BY-NC-4.0`.
+    mosaicking:
+      type: [string, "null"]
+      enum: [SIMPLE, TILE, ORBIT, null]
+      description: Provider mosaicking mode when known; `null` for the synthetic provider.
+    sourceItemIds:
+      type: array
+      maxItems: 50
+      items:
+        type: string
+        maxLength: 256
+    renderedAt:
+      type: [string, "null"]
+      format: date-time
+      description: When rendering completed; `null` until the job has succeeded.
+
+ReviewDecision:
+  type: string
+  description: >-
+    An analyst's manual observation. It is not a validated automated change detection result.
+  enum: [change_observed, no_change, uncertain]
+
+ReviewCreate:
+  type: object
+  required: [decision]
+  additionalProperties: false
+  properties:
+    decision:
+      $ref: "#/ReviewDecision"
+    note:
+      type: [string, "null"]
+      maxLength: 2000
+      description: >-
+        Optional. Omit the property or send `null` for "no note"; both are stored as `null` and
+        returned as `null` on `Review`. An empty string is a real (empty) note.
+  examples:
+    - decision: change_observed
+      note: New structure visible in the south-west corner.
+
+Review:
+  type: object
+  description: One append-only review record. Reviews are never edited or deleted.
+  required: [id, comparisonId, decision, note, actorLabel, createdAt]
+  additionalProperties: false
+  properties:
+    id:
+      type: string
+      format: uuid
+    comparisonId:
+      type: string
+      format: uuid
+    decision:
+      $ref: "#/ReviewDecision"
+    note:
+      type: [string, "null"]
+      maxLength: 2000
+      description: "`null` when no note was given."
+    actorLabel:
+      type: string
+      maxLength: 64
+      description: >-
+        A local demo label (`local-demo-user`) set by the server. The application has no
+        authentication, so this is not a verified identity.
+    createdAt:
+      type: string
+      format: date-time
+  examples:
+    - id: 1a2b3c4d-5e6f-4a7b-8c9d-0e1f2a3b4c5d
+      comparisonId: 9c8f7e6d-5b4a-4c3d-8e2f-1a0b9c8d7e6f
+      decision: change_observed
+      note: null
+      actorLabel: local-demo-user
+      createdAt: "2026-11-25T16:20:00Z"
+
+ReviewList:
+  type: object
+  description: >-
+    One page of a comparison's review history, newest first (reviews are ordered by a server-side
+    append sequence, so a review that was appended later is never listed after an earlier one).
+  required: [items, nextCursor]
+  additionalProperties: false
+  properties:
+    items:
+      type: array
+      maxItems: 100
+      description: Empty array (never null) when there are no reviews.
+      items:
+        $ref: "#/Review"
+    nextCursor:
+      type: [string, "null"]
+      maxLength: 512
+      description: Opaque token for the next (older) page, or `null` when this is the last page.
+  examples:
+    - items: []
+      nextCursor: null
+
+ComparisonSummary:
+  type: object
+  required: [id, siteId, jobId, dataMode, beforeAcquiredAt, afterAcquiredAt, createdAt]
+  additionalProperties: false
+  properties:
+    id:
+      type: string
+      format: uuid
+    siteId:
+      type: string
+      format: uuid
+    jobId:
+      type: string
+      format: uuid
+    dataMode:
+      $ref: "scene.yaml#/DataMode"
+    beforeAcquiredAt:
+      type: string
+      format: date-time
+    afterAcquiredAt:
+      type: string
+      format: date-time
+    createdAt:
+      type: string
+      format: date-time
+  examples:
+    - id: 9c8f7e6d-5b4a-4c3d-8e2f-1a0b9c8d7e6f
+      siteId: 7b1f0c52-3d1e-4a46-9f43-0a5f2b6c1e10
+      jobId: 5d0d2d9e-1f0b-4f0e-8b1e-2a6f3c4d5e60
+      dataMode: synthetic_demo
+      beforeAcquiredAt: "2022-06-14T17:10:00Z"
+      afterAcquiredAt: "2022-09-26T17:12:00Z"
+      createdAt: "2026-11-25T16:10:00Z"
+
+Comparison:
+  type: object
+  description: >-
+    A requested comparison with its provenance, rendered artifacts (empty until the job succeeds)
+    and review history. `reviews` is the FIRST PAGE of the history, newest first, at most 20; use
+    `reviewCount` to see whether older reviews exist and `GET /comparisons/{comparisonId}/reviews`
+    to page through all of them.
+  required:
+    - id
+    - siteId
+    - jobId
+    - dataMode
+    - beforeScene
+    - afterScene
+    - renderParameters
+    - provenance
+    - artifacts
+    - reviews
+    - reviewCount
+    - createdAt
+  additionalProperties: false
+  properties:
+    id:
+      type: string
+      format: uuid
+    siteId:
+      type: string
+      format: uuid
+    jobId:
+      type: string
+      format: uuid
+    dataMode:
+      $ref: "scene.yaml#/DataMode"
+    beforeScene:
+      $ref: "scene.yaml#/Scene"
+    afterScene:
+      $ref: "scene.yaml#/Scene"
+    renderParameters:
+      $ref: "#/RenderParameters"
+    provenance:
+      $ref: "#/Provenance"
+    artifacts:
+      type: array
+      maxItems: 2
+      description: Empty array until rendering completes; then one `before` and one `after` artifact.
+      items:
+        $ref: "#/Artifact"
+    reviews:
+      type: array
+      maxItems: 20
+      description: First page of the review history, newest first. Empty array when there are no reviews.
+      items:
+        $ref: "#/Review"
+    reviewCount:
+      type: integer
+      minimum: 0
+      description: Total number of reviews appended to this comparison.
+    createdAt:
+      type: string
+      format: date-time
+  examples:
+    - id: 9c8f7e6d-5b4a-4c3d-8e2f-1a0b9c8d7e6f
+      siteId: 7b1f0c52-3d1e-4a46-9f43-0a5f2b6c1e10
+      jobId: 5d0d2d9e-1f0b-4f0e-8b1e-2a6f3c4d5e60
+      dataMode: synthetic_demo
+      beforeScene:
+        id: 0b6b6a8c-6a0c-4b9e-8a0f-5c3b6d5a1f01
+        provider: synthetic
+        collection: synthetic-demo
+        itemId: synthetic-scene-0002
+        acquiredAt: "2022-06-14T17:10:00Z"
+        cloudCoverPercent: null
+        footprint:
+          type: MultiPolygon
+          coordinates:
+            - - [[-93.31, 44.94], [-93.29, 44.94], [-93.29, 44.96], [-93.31, 44.96], [-93.31, 44.94]]
+      afterScene:
+        id: 0b6b6a8c-6a0c-4b9e-8a0f-5c3b6d5a1f05
+        provider: synthetic
+        collection: synthetic-demo
+        itemId: synthetic-scene-0005
+        acquiredAt: "2022-09-27T17:12:00Z"
+        cloudCoverPercent: 12
+        footprint:
+          type: MultiPolygon
+          coordinates:
+            - - [[-93.31, 44.94], [-93.29, 44.94], [-93.29, 44.96], [-93.31, 44.96], [-93.31, 44.94]]
+      renderParameters:
+        width: 128
+        height: 128
+        bandCombination: true_color
+      provenance:
+        dataMode: synthetic_demo
+        provider: synthetic
+        collection: synthetic-demo
+        attribution: Synthetic demonstration data generated by SiteWatch. Not satellite imagery.
+        license: CC0-1.0
+        mosaicking: null
+        sourceItemIds: [synthetic-scene-0002, synthetic-scene-0005]
+        renderedAt: "2026-11-25T16:11:00Z"
+      artifacts:
+        - id: 3f2a1b0c-9d8e-4f7a-8b6c-5d4e3f2a1b0c
+          role: before
+          url: /artifacts/3f2a1b0c-9d8e-4f7a-8b6c-5d4e3f2a1b0c
+          mediaType: image/png
+          width: 128
+          height: 128
+          crs: "EPSG:4326"
+          bounds: {west: -93.305, south: 44.947, east: -93.295, north: 44.953}
+          sha256: "0000000000000000000000000000000000000000000000000000000000000000"
+          acquiredAt: "2022-06-14T17:10:00Z"
+        - id: 4a3b2c1d-0e9f-4a8b-9c7d-6e5f4a3b2c1d
+          role: after
+          url: /artifacts/4a3b2c1d-0e9f-4a8b-9c7d-6e5f4a3b2c1d
+          mediaType: image/png
+          width: 128
+          height: 128
+          crs: "EPSG:4326"
+          bounds: {west: -93.305, south: 44.947, east: -93.295, north: 44.953}
+          sha256: "1111111111111111111111111111111111111111111111111111111111111111"
+          acquiredAt: "2022-09-27T17:12:00Z"
+      reviews:
+        - id: 1a2b3c4d-5e6f-4a7b-8c9d-0e1f2a3b4c5d
+          comparisonId: 9c8f7e6d-5b4a-4c3d-8e2f-1a0b9c8d7e6f
+          decision: change_observed
+          note: null
+          actorLabel: local-demo-user
+          createdAt: "2026-11-25T16:20:00Z"
+      reviewCount: 1
+      createdAt: "2026-11-25T16:10:00Z"

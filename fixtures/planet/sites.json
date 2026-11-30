@@ -1,0 +1,79 @@
+{
+  "note": "Geometry objects are bare GeoJSON geometries (longitude, latitude; WGS84), not Features or FeatureCollections. Synthetic locations only.",
+  "sites": [
+    {
+      "id": "polygon-valid",
+      "name": "Synthetic Site A",
+      "expected": "valid",
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [[[-93.305, 44.947], [-93.295, 44.947], [-93.295, 44.953], [-93.305, 44.953], [-93.305, 44.947]]]
+      }
+    },
+    {
+      "id": "multipolygon-with-hole",
+      "name": "Synthetic Site B (hole)",
+      "expected": "valid",
+      "geometry": {
+        "type": "MultiPolygon",
+        "coordinates": [
+          [
+            [[-93.2, 44.9], [-93.18, 44.9], [-93.18, 44.92], [-93.2, 44.92], [-93.2, 44.9]],
+            [[-93.195, 44.905], [-93.185, 44.905], [-93.185, 44.915], [-93.195, 44.915], [-93.195, 44.905]]
+          ],
+          [[[-93.17, 44.9], [-93.16, 44.9], [-93.16, 44.91], [-93.17, 44.91], [-93.17, 44.9]]]
+        ]
+      }
+    },
+    {
+      "id": "polygon-self-intersecting",
+      "name": "Synthetic malformed bowtie",
+      "expected": "rejected",
+      "reason": "self-intersecting ring is invalid",
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [[[-93.3, 44.9], [-93.29, 44.91], [-93.29, 44.9], [-93.3, 44.91], [-93.3, 44.9]]]
+      }
+    },
+    {
+      "id": "polygon-unclosed-ring",
+      "name": "Synthetic unclosed ring",
+      "expected": "rejected",
+      "reason": "first and last positions differ",
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [[[-93.3, 44.9], [-93.29, 44.9], [-93.29, 44.91], [-93.3, 44.91]]]
+      }
+    },
+    {
+      "id": "polygon-out-of-range",
+      "name": "Synthetic out-of-range longitude",
+      "expected": "rejected",
+      "reason": "longitude outside -180..180",
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [[[190.0, 10.0], [191.0, 10.0], [191.0, 11.0], [190.0, 11.0], [190.0, 10.0]]]
+      }
+    },
+    {
+      "id": "polygon-antimeridian",
+      "name": "Synthetic antimeridian-spanning",
+      "expected": "rejected",
+      "reason": "antimeridian-spanning shapes are unsupported in the MVP",
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [[[179.5, 10.0], [-179.5, 10.0], [-179.5, 11.0], [179.5, 11.0], [179.5, 10.0]]]
+      }
+    },
+    {
+      "id": "polygon-3d",
+      "name": "Synthetic 3D coordinates",
+      "expected": "rejected",
+      "reason": "only 2D coordinates are supported",
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [[[-93.3, 44.9, 250.0], [-93.29, 44.9, 250.0], [-93.29, 44.91, 250.0], [-93.3, 44.9, 250.0]]]
+      }
+    }
+  ]
+}

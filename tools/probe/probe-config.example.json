@@ -1,0 +1,11 @@
+{
+  "collection_id": "byoc-28eef896-9632-4546-a99e-cea34d74b21e",
+  "collection_name": "Planet Sandbox Data - PlanetScope",
+  "bbox": [-116.545, 46.575, -116.535, 46.585],
+  "interval_from": "2022-05-01T00:00:00Z",
+  "interval_to": "2022-09-30T23:59:59Z",
+  "deployment_host": "services.sentinel-hub.com",
+  "auth_host": "services.sentinel-hub.com",
+  "image_pixels": 256,
+  "output_dir": "C:/Users/YOU/sitewatch-probe-output"
+}

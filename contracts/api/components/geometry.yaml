@@ -1,0 +1,94 @@
+# GeoJSON geometry schemas for WGS84 (EPSG:4326), longitude/latitude order, 2D only.
+# Range, closure, validity, antimeridian and area rules cannot be expressed in JSON Schema and are
+# enforced by both backends (see the `Geometry` description); structural bounds are enforced here.
+
+Polygon:
+  type: object
+  title: GeoJSON Polygon
+  description: >-
+    First ring is the exterior; any further rings are holes. Positions are `[longitude, latitude]`
+    (RFC 7946). Rings must be closed (first position equals last).
+  required: [type, coordinates]
+  additionalProperties: false
+  properties:
+    type:
+      type: string
+      enum: [Polygon]
+    coordinates:
+      type: array
+      minItems: 1
+      maxItems: 20
+      description: Linear rings; at most 20 including the exterior.
+      items:
+        type: array
+        minItems: 4
+        maxItems: 1000
+        description: A closed linear ring of at least 4 and at most 1000 positions.
+        items:
+          type: array
+          minItems: 2
+          maxItems: 2
+          description: "`[longitude, latitude]` in decimal degrees. No altitude."
+          items:
+            type: number
+            format: double
+  examples:
+    - type: Polygon
+      coordinates:
+        - [[-93.305, 44.947], [-93.295, 44.947], [-93.295, 44.953], [-93.305, 44.953], [-93.305, 44.947]]
+
+MultiPolygon:
+  type: object
+  title: GeoJSON MultiPolygon
+  description: One or more polygons, each in the `Polygon` coordinate form.
+  required: [type, coordinates]
+  additionalProperties: false
+  properties:
+    type:
+      type: string
+      enum: [MultiPolygon]
+    coordinates:
+      type: array
+      minItems: 1
+      maxItems: 20
+      description: At most 20 polygons.
+      items:
+        type: array
+        minItems: 1
+        maxItems: 20
+        items:
+          type: array
+          minItems: 4
+          maxItems: 1000
+          items:
+            type: array
+            minItems: 2
+            maxItems: 2
+            items:
+              type: number
+              format: double
+  examples:
+    - type: MultiPolygon
+      coordinates:
+        - - [[-93.2, 44.9], [-93.18, 44.9], [-93.18, 44.92], [-93.2, 44.92], [-93.2, 44.9]]
+
+Geometry:
+  title: Polygon or MultiPolygon
+  description: >-
+    The only geometry accepted for a SITE (scene footprints are `MultiPolygon`, see `Scene`).
+    WGS84 (EPSG:4326, stored as `geometry(MultiPolygon,4326)`), longitude -180..180 and latitude
+    -90..90 inclusive (a vertex exactly on a pole or on 180/-180 is valid), 2D. A Polygon is stored
+    as a one-polygon MultiPolygon and returned as a MultiPolygon; ring winding and vertex order are
+    preserved as submitted (either winding is accepted). The server rejects with `400
+    validation_failed` (pointer `/geometry`, or the deeper pointer when the structural schema
+    failed): invalid or self-intersecting rings, holes outside their exterior, unclosed rings, 3D
+    positions, non-finite numbers, any ring edge whose consecutive longitudes differ by MORE than
+    180 degrees (an edge of exactly 180 is allowed), more than 5,000 positions in total across all
+    rings, a request body larger than 1 MiB, and a geodesic area (PostGIS `ST_Area` on `geography`,
+    WGS84 spheroid) below 1 square metre or above 10,000 square kilometres. The area rule is also a
+    database CHECK, so both backends use the database's value and cannot disagree on the threshold.
+  oneOf:
+    - $ref: "#/Polygon"
+    - $ref: "#/MultiPolygon"
+  discriminator:
+    propertyName: type
